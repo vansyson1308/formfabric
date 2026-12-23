@@ -193,7 +193,21 @@ fn body_for(s: &mut Session, a: &Value) -> Result<usize, CommandError> {
     if s.bodies.is_empty() && a.get("body").is_none_or(Value::is_null) {
         dispatch(s, "body.load_default", &json!({"name": crate::body_cmds::default_name()}))?;
     }
-    take::body(s, a)?.ok_or_else(no_skeleton)
+    let i = take::body(s, a)?.ok_or_else(no_skeleton)?;
+    stand(s, i)?;
+    Ok(i)
+}
+
+/// The bodies of the library rest with bent elbows, where a straight sleeve can only crumple. One nobody has posed yet
+/// stretches its arms to be dressed; any other pose is kept.
+fn stand(s: &mut Session, i: usize) -> Result<(), CommandError> {
+    let b = &s.bodies[i];
+    let ours = b.pose.is_empty() && (crate::body_cmds::in_library(&b.name) || ffb_shape::preset(&b.name).is_some());
+    if ours && ffb_body::pose::named(b, "fitting").is_ok_and(|p| !p.is_empty()) {
+        let id = b.id;
+        dispatch(s, "body.pose", &json!({"id": id, "name": "fitting"}))?;
+    }
+    Ok(())
 }
 
 /// How far a design stretches when it is meant for a knit.
@@ -405,7 +419,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "design_make",
             group: Group::Pattern,
             label: "Make a Design",
-            description: "Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. The project remembers the design, so design.preview and design.read can go on from it.",
+            description: "Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. A body of the library that has not been posed takes the fitting pose, with its elbows nearly straight, so that sleeves hang without folds. The project remembers the design, so design.preview and design.read can go on from it.",
             keys: &[],
             hints: DESTROY,
             schema: make_schema,

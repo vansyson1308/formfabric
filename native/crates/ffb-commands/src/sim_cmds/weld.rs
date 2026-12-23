@@ -249,6 +249,10 @@ impl Welded {
         self.inner.scale_links(factor);
     }
 
+    pub(crate) fn scale_bends(&mut self, factor: f64) {
+        self.inner.scale_bends(factor);
+    }
+
     pub(crate) fn link_count(&self) -> usize {
         self.inner.link_count()
     }

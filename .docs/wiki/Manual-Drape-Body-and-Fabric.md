@@ -11,7 +11,7 @@ A drape needs three things: a body to dress, a fabric for each panel, and the pa
 | Remove Body, Show Body | remove or hide a body |
 | Body Collision | the collision skin's offset in millimetres |
 | Body Editor | reshape a body to target measurements |
-| Pose Body | a named pose (rest, A, T) or joint by joint |
+| Pose Body | a named pose (rest, A, T, fitting) or joint by joint |
 | Measure Body | standard measurements from the posed body |
 | Body Colours, Skeleton, Bodies | the body's colours, its skeleton, the bodies in the project and the library |
 | Placement Volume, Placement Point, Placement Points, Default Placement Volumes | the volumes around the body and the named points panels are placed on |

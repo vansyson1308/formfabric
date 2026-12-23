@@ -2,6 +2,12 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## Unreleased · sleeves that hang smooth
+
+- `ffb-body/src/pose.rs` :: `fitting`, `design_cmds.rs` :: `stand` · the library bodies rest with their elbows bent by 39 degrees. A straight sleeve is about 37 mm too long in front of such an elbow and as much too short behind it, so it crumpled there whatever the mesh or the cloth. A library body nobody has posed takes the fitting pose (elbows at 8 degrees) when a design is made on it, inside the same undo step; a posed or imported body is left alone.
+- `sim_cmds/runtime.rs` :: `pressing`, `Solver::scale_bends` · cloth laid on the body is stretched here and squeezed there, by up to 25 percent at the cap of a sleeve, and one frame was enough to turn that into creases that friction then held. The cloth now starts 300 times stiffer against bending for 20 frames and softens over 20 more. The mean angle between neighbouring triangles of a long sleeve falls from 21 to 24 degrees to 13 to 18, at the default spacing.
+- `sim_cmds/assemble.rs` :: `Assembled::press` · only designs with a bodice are pressed: a tiered skirt lost its gathers to it, and skirts and trousers gained nothing. The GPU solver has its bending stiffness in fixed buffers and does without.
+
 ## Unreleased · fourteen kinds of garment
 
 - `ffb-design/src/design.rs` :: `Kind`, `Neck` · nine kinds and three necks join. A kind is a list of answers (its necks, its knobs, whether it is cut in two in front, ribbed, elastic, worn over other clothes) and `pattern` puts it together from shared parts, so another kind costs a few lines there, its words in `say.rs` and `brief.rs`, and nothing in the print or the drape.
@@ -22,7 +28,7 @@ Living context for the Rust engine. What would be comments in the crates lives h
 - `design.rs` :: `elastic` · trousers without a zip and joggers share the waist: cut wide enough for the hips and gathered into a band in 3D, a casing with an elastic on paper. Only joggers have ribbed cuffs.
 - `cut.rs` · a dress that buttons down the front is never cut apart at the waist, so its flare is limited to what side seams give: a closed waist seam under buttons could not be put on. An independent review found it.
 - `print/template.rs` :: `allowance` · 55 mm outside the middle of a buttoned front make a stand of 3 cm turned back on itself; cuffs and bands are cut twice as deep and folded; the lower edge of a piece that is joined to another one is a seam. `places` draws the pockets on the front, `folds` the pleats and the edge of the button stand. `over_the_stand` lengthens a collar by 15 mm at each end, because on paper the fronts overlap and in 3D they are sewn edge to edge.
-- Not done: shirts and hoodies keep some folds across the chest and the lower sleeves at the default spacing. Zips, buttons and buttonholes are on paper only.
+- Not done: zips, buttons and buttonholes are on paper only.
 
 ## Unreleased · a pattern to sew at home
 

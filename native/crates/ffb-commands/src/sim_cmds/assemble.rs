@@ -36,6 +36,8 @@ pub(crate) struct Assembled {
     pub colliders: Vec<Collider>,
     pub extras: Extras,
     pub welds: Vec<[u32; 2]>,
+    /// Whether the cloth is pressed smooth on the body before it hangs freely.
+    pub press: bool,
 }
 
 #[derive(Default)]
@@ -284,7 +286,8 @@ pub(crate) fn assemble(garment: &Garment, mesh: &mut MeshState, bodies: &[ffb_bo
     cloth.folds.extend(adapter::style_folds(garment, &meshes, &starts));
     let mut colliders = adapter::body_colliders(garment, bodies);
     colliders.push(adapter::floor());
-    Ok(Assembled { cloth, slices, colliders, extras, welds })
+    let kind = garment.design.as_ref().and_then(|d| d["kind"].as_str()).and_then(ffb_design::Kind::parse);
+    Ok(Assembled { cloth, slices, colliders, extras, welds, press: kind.is_some_and(|k| k.has_bodice()) })
 }
 
 pub(crate) fn nearest_vertex(mesh: &PanelMesh, point: [f64; 2]) -> Option<usize> {

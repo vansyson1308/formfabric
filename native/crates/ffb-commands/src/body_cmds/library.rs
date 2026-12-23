@@ -68,3 +68,9 @@ pub fn find(name: &str) -> Option<Entry> {
     let key = name.trim().to_lowercase();
     entries().into_iter().find(|e| e.name.to_lowercase() == key).or_else(|| entries().into_iter().find(|e| e.name.to_lowercase().contains(&key)))
 }
+
+/// Whether a body is one of the library, by its full name.
+pub(crate) fn holds(name: &str) -> bool {
+    let key = name.trim().to_lowercase();
+    entries().iter().any(|e| e.name.to_lowercase() == key)
+}

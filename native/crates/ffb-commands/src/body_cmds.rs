@@ -6,6 +6,7 @@ mod view;
 
 pub use stream::StreamState;
 
+pub(crate) use library::holds as in_library;
 pub(crate) use ops::{default_name, from_pack};
 
 use crate::{Command, Session};

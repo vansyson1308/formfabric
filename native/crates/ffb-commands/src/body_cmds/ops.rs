@@ -310,7 +310,7 @@ fn pose_body(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
             next.insert(k.clone(), quaternion(k, v)?);
         }
     } else if a.get("name").is_none() && a.get("replace").and_then(Value::as_bool) != Some(true) && a.get("reach").is_none() && a.get("mirror").is_none() {
-        return Err(bad("give a pose name (rest, A, T), joints, reach or mirror"));
+        return Err(bad("give a pose name (rest, A, T, fitting), joints, reach or mirror"));
     }
     let mut reached = Vec::new();
     if let Some(list) = a.get("reach") {
@@ -477,7 +477,7 @@ pub(super) fn commands() -> Vec<Command> {
             mcp: "body_pose",
             group: Group::Body,
             label: "Pose Body",
-            description: "Pose a body with linear blend skinning: a named pose (rest, A, T) or joint rotations as quaternions [x, y, z, w], {euler: degrees} or {axis, angle}, applied on top of the rest pose. Joints given alone merge into the current pose; replace clears it first. reach moves a hand or foot to a point with two-bone IK (the elbow or knee bends toward pole, else keeps its bend) or turns the head toward a point; body.joints lists the handles. mirror copies one side's pose onto the other. Applied in the order name, joints, reach, mirror. One undo step; wrap a mouse drag in pattern.begin_drag and pattern.end_drag.",
+            description: "Pose a body with linear blend skinning: a named pose (rest, A, T, or fitting: the rest pose with nearly straight elbows) or joint rotations as quaternions [x, y, z, w], {euler: degrees} or {axis, angle}, applied on top of the rest pose. Joints given alone merge into the current pose; replace clears it first. reach moves a hand or foot to a point with two-bone IK (the elbow or knee bends toward pole, else keeps its bend) or turns the head toward a point; body.joints lists the handles. mirror copies one side's pose onto the other. Applied in the order name, joints, reach, mirror. One undo step; wrap a mouse drag in pattern.begin_drag and pattern.end_drag.",
             keys: &[],
             hints: SET,
             schema: || {
@@ -485,7 +485,7 @@ pub(super) fn commands() -> Vec<Command> {
                     "type": "object",
                     "properties": {
                         "id": {"type": "integer"},
-                        "name": {"type": "string", "description": "rest, A or T."},
+                        "name": {"type": "string", "description": "rest, A, T or fitting."},
                         "joints": {"type": "object", "description": "Joint name to rotation."},
                         "replace": {"type": "boolean"},
                         "reach": {

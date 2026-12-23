@@ -180,7 +180,7 @@ Note: read-only.
 
 ### design_make
 
-Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. The project remembers the design, so design.preview and design.read can go on from it.
+Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. A body of the library that has not been posed takes the fitting pose, with its elbows nearly straight, so that sleeves hang without folds. The project remembers the design, so design.preview and design.read can go on from it.
 
 - `body`: integer; range 1 to inf; Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.
 - `cloth`: string (cotton_poplin_shirting | cotton_twill | denim_heavy_finished | linen | wool_suiting_worsted | wool_coating | silk_charmeuse_crepe | chiffon_georgette | polyester_taffeta | cotton_jersey_knit | rib_knit | fleece | spandex_stretch_jersey | leather_garment | canvas_cotton); Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton, knitted for a design that stretches.
@@ -1574,12 +1574,12 @@ Deform a body to target measurements in millimetres: height and inseam (vertical
 
 ### body_pose
 
-Pose a body with linear blend skinning: a named pose (rest, A, T) or joint rotations as quaternions [x, y, z, w], {euler: degrees} or {axis, angle}, applied on top of the rest pose. Joints given alone merge into the current pose; replace clears it first. reach moves a hand or foot to a point with two-bone IK (the elbow or knee bends toward pole, else keeps its bend) or turns the head toward a point; body.joints lists the handles. mirror copies one side's pose onto the other. Applied in the order name, joints, reach, mirror. One undo step; wrap a mouse drag in pattern.begin_drag and pattern.end_drag.
+Pose a body with linear blend skinning: a named pose (rest, A, T, or fitting: the rest pose with nearly straight elbows) or joint rotations as quaternions [x, y, z, w], {euler: degrees} or {axis, angle}, applied on top of the rest pose. Joints given alone merge into the current pose; replace clears it first. reach moves a hand or foot to a point with two-bone IK (the elbow or knee bends toward pole, else keeps its bend) or turns the head toward a point; body.joints lists the handles. mirror copies one side's pose onto the other. Applied in the order name, joints, reach, mirror. One undo step; wrap a mouse drag in pattern.begin_drag and pattern.end_drag.
 
 - `id`: integer
 - `joints`: object; Joint name to rotation.
 - `mirror`: string (left | right); Copy this side's pose onto the other side.
-- `name`: string; rest, A or T.
+- `name`: string; rest, A, T or fitting.
 - `reach`: array of object; Points for handles to reach, in order.
 - `replace`: boolean
 

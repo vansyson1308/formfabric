@@ -2,6 +2,10 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## Unreleased · sleeves that hang smooth
+
+- `tests/commands/test_design.py` :: `creases` · the mean angle between neighbouring triangles tells a crumpled sleeve (over 20 degrees) from one that hangs (under 18).
+
 ## Unreleased · fourteen kinds of garment
 
 - `tests/commands/test_design.py` · every kind, and the necks that change how a garment is built, is made and draped until its seams are closed and it hangs where it was drafted. The snapshot still has 328 commands; the lists of garments and necks in it are longer.
