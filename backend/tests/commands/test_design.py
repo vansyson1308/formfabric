@@ -314,3 +314,31 @@ def test_printing_leaves_the_project_alone(run, tmp_path):
     before = run("pattern.get")
     run("design.print", path=str(tmp_path / "skirt.pdf"))
     assert run("pattern.get") == before
+
+
+@pytest.mark.parametrize("kind", ["shirt", "jacket"])
+def test_probe(run, capsys, kind):
+    import base64
+    import json
+    import zlib
+
+    made = run("design.make", design={"kind": kind})
+    state = run("sim.reset")
+    ids = [p["id"] for p in made["panels"]]
+    out = {"kind": kind, "panels": [[p["id"], p["name"]] for p in made["panels"]], "seen": []}
+    look = lambda: {p["name"]: round(creases(worn_triangles(run, p["id"])), 2) for p in made["panels"]}
+    out["mesh"] = {i: run("mesh.get", panel=i) for i in ids}
+    out["placed"] = {i: run("sim.positions", panel=i)["positions"] for i in ids}
+    out["seen"].append([0, look(), state])
+    for _ in range(7):
+        state = run("sim.step", frames=10)
+        out["seen"].append([state["frame"], look(), state])
+    out["worn"] = {i: run("sim.positions", panel=i)["positions"] for i in ids}
+    out["pattern"] = [{k: v for k, v in p.items() if k in ("id", "name", "grain", "pressure", "state", "layer", "particle_distance")} for p in run("pattern.get")["panels"]]
+    out["fabric"] = run("fabric.list")
+    text = base64.b85encode(zlib.compress(json.dumps(out).encode(), 9)).decode()
+    with capsys.disabled():
+        for s in out["seen"]:
+            print(f"\nPROBE {kind} {s[0]} {s[1]}", flush=True)
+        for k in range(0, len(text), 3000):
+            print(f"\nDUMP {kind} {k:07d} {text[k:k + 3000]}", flush=True)
