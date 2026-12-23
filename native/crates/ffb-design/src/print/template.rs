@@ -1,5 +1,5 @@
 use crate::pattern::{Part, Pattern, Piece, P};
-use crate::{piece_name, Design, Front, Kind, Lang};
+use crate::{piece_name, Design, Front, Kind, Lang, Neck};
 
 use super::words::{cut_note, CutHow};
 
@@ -26,6 +26,8 @@ pub struct Template {
     pub stops: Vec<(P, bool)>,
     /// Lines to iron a fold along, and whether the fold points to the body.
     pub creases: Vec<([P; 2], bool)>,
+    /// Where a patch pocket goes.
+    pub places: Vec<Vec<P>>,
     pub grain: [P; 2],
     /// How much is turned up at the hem, and where to say so.
     pub hem: Option<(f64, P)>,
@@ -196,6 +198,8 @@ fn allowance(p: &Piece, w: &Whole, edge: &str) -> f64 {
         "hem" if doubled(p) => p.widths[p.widths.len() - 1].0 - p.widths[0].0 + SEAM,
         "hem" if w.joined(p) => SEAM,
         "fold" => 0.0,
+        // The ends of a cuff with a button lie over each other.
+        "side_r" | "side_l" if p.part == Part::Cuff && !d.kind.is_ribbed() => 2.0 * SEAM,
         "opening" => ZIP,
         "hem" => {
             let ys = p.outline.trace("hem").into_iter().map(|q| q[1]);
@@ -285,6 +289,48 @@ impl Whole<'_> {
     /// Whether the lower edge of a piece is a seam and not a hem.
     fn joined(&self, p: &Piece) -> bool {
         self.pattern.seams.iter().flat_map(|s| s.a.iter().chain(&s.b)).any(|x| x.edge == "hem" && std::ptr::eq(&self.pattern.pieces[x.piece], p))
+    }
+}
+
+/// The outlines of the pockets on a piece, cut off at the fold when only half of the piece is on paper.
+fn places(p: &Piece, w: &Whole) -> Vec<Vec<P>> {
+    let on = w.pattern.patches.iter().filter(|x| std::ptr::eq(&w.pattern.pieces[x.on], p));
+    on.map(|x| {
+        let line: Vec<P> = w.pattern.pieces[x.piece].outline.line().iter().map(|q| [q[0] + x.at[0], q[1] + x.at[1]]).collect();
+        if p.side != 0 {
+            return line.iter().chain(&line[..1]).copied().collect();
+        }
+        let Some(first) = (0..line.len()).find(|i| line[*i][0] >= 0.0 && line[(*i + line.len() - 1) % line.len()][0] < 0.0) else { return line };
+        let half: Vec<P> = (0..line.len()).map(|i| line[(first + i) % line.len()]).take_while(|q| q[0] >= 0.0).collect();
+        [[0.0, half[0][1]]].into_iter().chain(half.iter().copied()).chain([[0.0, half[half.len() - 1][1]]]).collect()
+    })
+    .collect()
+}
+
+/// The lines to fold a piece along: its pleats, and the outer edge of a button stand.
+fn folds(p: &Piece, w: &Whole) -> Vec<([P; 2], bool)> {
+    let mut out: Vec<([P; 2], bool)> = p.creases.iter().filter(|c| p.side != 0 || c.from[0] > 1.0).map(|c| ([c.from, c.to], c.inward)).collect();
+    if w.design.front() == Front::Buttons && p.side > 0 {
+        let ys: Vec<f64> = ["front", "gap_top", "gap_low"].iter().flat_map(|e| p.outline.trace(e)).map(|q| q[1]).collect();
+        if !ys.is_empty() {
+            out.push(([[-15.0, ys.iter().copied().fold(f64::MIN, f64::max)], [-15.0, ys.iter().copied().fold(f64::MAX, f64::min)]], false));
+        }
+    }
+    out
+}
+
+/// What a piece is called on paper, where two pieces of one kind need telling apart.
+fn name(p: &Piece, w: &Whole, l: Lang) -> String {
+    let plain = piece_name(&Piece { side: 0, ..p.clone() }, l);
+    match p.part {
+        Part::Cuff if !w.design.kind.is_ribbed() => if l == Lang::Vi { "Măng sét" } else { "Cuff" }.to_string(),
+        Part::Collar if w.design.neck == Neck::Shirt => if l == Lang::Vi { "Chân cổ" } else { "Collar stand" }.to_string(),
+        Part::TierFront | Part::TierBack => {
+            let k = 2 + w.pattern.pieces.iter().take_while(|q| !std::ptr::eq(*q, p)).filter(|q| q.part == p.part).count();
+            format!("{plain} {k}")
+        }
+        _ if p.side != 0 => plain,
+        _ => piece_name(p, l),
     }
 }
 
@@ -378,9 +424,8 @@ pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
         _ if zip.is_some() => CutHow::TwoWithZip,
         _ => CutHow::OnFold,
     };
-    let name = if whole { piece_name(&Piece { side: 0, ..p.clone() }, l) } else { piece_name(p, l) };
     Some(Template {
-        name,
+        name: name(p, w, l),
         note: cut_note(how, l).to_string(),
         part: p.part,
         sew,
@@ -388,7 +433,8 @@ pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
         fold: edges.iter().find(|e| e.0 == "fold").map(|e| [e.1[0], e.1[1]]),
         notches,
         stops,
-        creases: p.creases.iter().filter(|c| whole || c.from[0] > 1.0).map(|c| ([c.from, c.to], c.inward)).collect(),
+        creases: folds(p, w),
+        places: places(p, w),
         grain: [[x, mid - reach], [x, mid + reach]],
         hem,
         opened,

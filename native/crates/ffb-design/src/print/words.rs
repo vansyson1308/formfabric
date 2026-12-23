@@ -266,9 +266,9 @@ pub fn steps(m: &Make, l: Lang) -> Vec<String> {
     }
     if m.has(Part::Pocket) {
         out.push(if m.design.kind == Kind::Hoodie {
-            pick(l, "Turn in the two slanted edges of the pocket and sew them. Turn in the other edges 1 cm, lay the pocket low on the middle of the front and sew it on along all but the slanted edges.", "Gập và may hai cạnh chéo của túi. Gập các cạnh còn lại vào 1 cm, đặt túi ở giữa, sát gấu thân trước rồi may, chừa hai cạnh chéo.")
+            pick(l, "Turn in the two slanted edges of the pocket and sew them. Turn in the other edges 1 cm, lay the pocket on its dashed outline on the front and sew it on along all but the slanted edges.", "Gập và may hai cạnh chéo của túi. Gập các cạnh còn lại vào 1 cm, đặt túi vào khung nét đứt trên thân trước rồi may, chừa hai cạnh chéo.")
         } else {
-            pick(l, "Turn the top of each pocket in twice and sew it. Iron the other edges in 1 cm and sew the pocket onto the front while the front lies flat.", "Gập mép trên túi vào hai lần rồi may. Ủi gập các cạnh còn lại vào 1 cm, may túi lên thân trước khi thân còn trải phẳng.")
+            pick(l, "Turn the top of each pocket in twice and sew it. Iron the other edges in 1 cm and sew the pocket onto its dashed outline while the front lies flat.", "Gập mép trên túi vào hai lần rồi may. Ủi gập các cạnh còn lại vào 1 cm, may túi vào khung nét đứt trên thân trước khi thân còn trải phẳng.")
         });
     }
     match m.design.kind {
@@ -294,7 +294,7 @@ pub fn steps(m: &Make, l: Lang) -> Vec<String> {
 fn bodice(m: &Make, l: Lang, out: &mut Vec<&str>) {
     let slit = m.slit && !m.has(Part::SkirtFront);
     if m.buttoned() {
-        out.push(pick(l, "Iron a strip of interfacing along both front edges. Turn each edge in 1 cm and then 3 cm, so that the fold lies 1.5 cm outside the middle line, and sew it. The two fronts overlap by 3 cm.", "Ép keo dọc hai mép thân trước. Gập mỗi mép vào 1 cm rồi 3 cm, nếp gập nằm ngoài đường giữa 1,5 cm, may lại làm nẹp. Hai thân trước sẽ chồng lên nhau 3 cm."));
+        out.push(pick(l, "Iron a strip of interfacing along both front edges. Turn each edge in 1 cm and then 3 cm, so that the fold lies on the long-dashed line outside the middle, and sew it. The two fronts overlap by 3 cm.", "Ép keo dọc hai mép thân trước. Gập mỗi mép vào 1 cm rồi 3 cm, nếp gập nằm đúng đường gạch dài ngoài đường giữa, may lại làm nẹp. Hai thân trước sẽ chồng lên nhau 3 cm."));
     }
     out.push(pick(l, "Join the front to the back at the shoulders.", "Ráp thân trước với thân sau ở hai vai."));
     if m.bound_neck() {
@@ -313,7 +313,7 @@ fn bodice(m: &Make, l: Lang, out: &mut Vec<&str>) {
         out.push(match (m.has(Part::Cuff), m.ribbed()) {
             (false, _) => pick(l, "Turn up the cuffs {cuff} and sew them.", "Gập cửa tay lên {cuff} rồi may."),
             (true, true) => pick(l, "Sew the ends of each cuff together into a ring and fold it in half lengthwise. Stretch it to the edge of the sleeve while you sew it on.", "May nối hai đầu mỗi bo tay thành vòng, gập đôi theo chiều dọc. Kéo giãn bo cho bằng cửa tay trong lúc may."),
-            (true, false) => pick(l, "Leave the last 8 cm of each sleeve seam open and hem that opening. Gather the sleeve until it fits the cuff. Sew the cuff on, fold it in half to the inside, sew its ends and sew it down.", "Chừa hở 8 cm cuối đường may tay và may viền chỗ hở. Rút chun cửa tay cho vừa măng sét. May măng sét vào, gập đôi vào trong, may hai đầu rồi may đè."),
+            (true, false) => pick(l, "Leave the last 8 cm of each sleeve seam open and hem that opening. Gather the sleeve until it fits the cuff. Sew the cuff on, one end reaching 2 cm past the opening for the button, fold it in half to the inside, sew its ends and sew it down.", "Chừa hở 8 cm cuối đường may tay và may viền chỗ hở. Rút chun cửa tay cho vừa măng sét. May măng sét vào, chừa một đầu dài hơn 2 cm để đính cúc, gập đôi vào trong, may hai đầu rồi may đè."),
         });
     }
     if m.has(Part::BandBack) {
@@ -333,7 +333,11 @@ fn bodice(m: &Make, l: Lang, out: &mut Vec<&str>) {
         zip(m, l, out);
     }
     if m.collar() && m.design.front() != Front::Whole {
-        out.push(pick(l, "Iron the interfacing onto one collar piece of each kind. Lay the two pieces good sides together, sew the ends and the outer edge, turn right side out and iron.", "Ép keo vào một mảnh cổ mỗi loại. Úp hai mảnh vào nhau, may hai đầu và cạnh ngoài, lộn ra rồi ủi."));
+        out.push(if m.has(Part::ShirtCollar) {
+            pick(l, "Iron the interfacing onto one piece of the collar fall and one of the stand. Lay the two pieces of the fall good sides together, sew the ends and the outer edge, turn right side out and iron.", "Ép keo vào một mảnh lá cổ và một mảnh chân cổ. Úp hai mảnh lá cổ vào nhau, may hai đầu và cạnh ngoài, lộn ra rồi ủi.")
+        } else {
+            pick(l, "Iron the interfacing onto one collar piece. Lay the two pieces good sides together, sew the ends and the outer edge, turn right side out and iron.", "Ép keo vào một mảnh cổ. Úp hai mảnh vào nhau, may hai đầu và cạnh ngoài, lộn ra rồi ủi.")
+        });
         if m.has(Part::ShirtCollar) {
             out.push(pick(l, "Put the collar fall between the two layers of the stand, its middle at the middle of the stand, and sew along the top.", "Đặt lá cổ vào giữa hai lớp chân cổ, khớp điểm giữa, rồi may dọc cạnh trên."));
         }

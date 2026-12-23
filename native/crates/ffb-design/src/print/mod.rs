@@ -238,6 +238,9 @@ fn draw(page: &mut Page, t: &Template, q: P, number: usize, l: Lang) {
     for n in &t.notches {
         page.line(&moved(n), false, 0.5, Dash::Solid);
     }
+    for line in &t.places {
+        page.line(&moved(line), false, 0.25, Dash::Short);
+    }
     for (line, inward) in &t.creases {
         page.line(&moved(line), false, 0.3, if *inward { Dash::Short } else { Dash::Long });
     }
