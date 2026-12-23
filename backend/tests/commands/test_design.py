@@ -146,6 +146,14 @@ def test_long_sleeves_hang_smooth(run, kind):
     assert max(sleeves.values()) < 20, sleeves
 
 
+def test_the_seams_of_a_design_are_sewn_stitch_to_stitch(run):
+    run("design.make", design={"kind": "jacket"})
+    run("sim.reset")
+    state = run("sim.step", frames=1)
+    assert state["welded"]["merged"] > 100
+    assert state["seam_gap"] == 0
+
+
 def elbow(run):
     at = {j["name"]: j["posed_position"] for j in run("body.joints")["joints"]}
     arm = [at[n] for n in ("upperarm01.L", "lowerarm01.L", "wrist.L")]
@@ -316,29 +324,25 @@ def test_printing_leaves_the_project_alone(run, tmp_path):
     assert run("pattern.get") == before
 
 
-@pytest.mark.parametrize("kind", ["shirt", "jacket"])
-def test_probe(run, capsys, kind):
+@pytest.mark.parametrize("design", [{"kind": k} for k in KINDS] + [{"kind": "jacket", "neck": "hood"}], ids=lambda d: "-".join(d.values()))
+def test_probe(run, capsys, design):
     import base64
     import json
     import zlib
 
-    made = run("design.make", design={"kind": kind})
-    state = run("sim.reset")
-    ids = [p["id"] for p in made["panels"]]
-    out = {"kind": kind, "panels": [[p["id"], p["name"]] for p in made["panels"]], "seen": []}
-    look = lambda: {p["name"]: round(creases(worn_triangles(run, p["id"])), 2) for p in made["panels"]}
-    out["mesh"] = {i: run("mesh.get", panel=i) for i in ids}
-    out["placed"] = {i: run("sim.positions", panel=i)["positions"] for i in ids}
-    out["seen"].append([0, look(), state])
-    for _ in range(7):
+    made = run("design.make", design=design)
+    kind = "_".join(design.values())
+    run("sim.reset")
+    out, seen = {}, []
+    for _ in range(8):
         state = run("sim.step", frames=10)
-        out["seen"].append([state["frame"], look(), state])
-    out["worn"] = {i: run("sim.positions", panel=i)["positions"] for i in ids}
-    out["pattern"] = [{k: v for k, v in p.items() if k in ("id", "name", "grain", "pressure", "state", "layer", "particle_distance")} for p in run("pattern.get")["panels"]]
-    out["fabric"] = run("fabric.list")
+        look = {p["name"]: round(creases(worn_triangles(run, p["id"])), 1) for p in made["panels"]}
+        seen.append([state["frame"], look, {k: state[k] for k in ("seam_gap", "welded", "kinetic_energy", "last")}])
+    for p in made["panels"]:
+        out[p["name"] + f" {p['id']}"] = {"t": run("mesh.get", panel=p["id"])["triangles"], "x": [[round(c, 1) for c in q] for q in run("sim.positions", panel=p["id"])["positions"]]}
     text = base64.b85encode(zlib.compress(json.dumps(out).encode(), 9)).decode()
     with capsys.disabled():
-        for s in out["seen"]:
-            print(f"\nPROBE {kind} {s[0]} {s[1]}", flush=True)
+        for s in seen:
+            print(f"\nPROBE {kind} {s}", flush=True)
         for k in range(0, len(text), 3000):
             print(f"\nDUMP {kind} {k:07d} {text[k:k + 3000]}", flush=True)

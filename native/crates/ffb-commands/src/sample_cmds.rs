@@ -225,6 +225,9 @@ pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Opt
     if draft.even {
         let made: Vec<Value> = seams.iter().map(|x: &Value| x["id"].clone()).collect();
         dispatch(s, "sew.stitch_rule", &json!({"seams": made, "spacing": spacing.unwrap_or(22.0)}))?;
+        // A collar turned over its stand only shakes when the two are one there.
+        let flat: Vec<Value> = seams[seams.len() - draft.seams.len()..].iter().zip(&draft.seams).filter(|(_, d)| !d.turned).map(|(x, _)| x["id"].clone()).collect();
+        dispatch(s, "sew.weld", &json!({"seams": flat, "weld": true}))?;
     }
     let fitter = fit::Fitter::new(info, draft);
     let before = s.garment.clone();

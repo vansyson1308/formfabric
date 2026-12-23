@@ -228,6 +228,16 @@ fn is_vertex(p: &Pt) -> bool {
     (p.s - p.s.round()).abs() < SNAP
 }
 
+/// The mesh edges along a side of a seam, one after the other, or none when it starts or ends within an edge.
+fn stitches(ctx: &Ctx, chain: &Chain) -> Option<Vec<[VertexRef; 2]>> {
+    let vertex = |p: &Pt| match ctx.at(p.src, p.s) {
+        Loc::Vertex(v) => Some(v),
+        Loc::Edge(..) => None,
+    };
+    let joined = chain.pts.windows(2).filter(|w| w[0].src == w[1].src && (w[0].s - w[1].s).abs() <= 1.0 + SNAP);
+    joined.map(|w| Some([vertex(&w[0])?, vertex(&w[1])?])).collect()
+}
+
 fn bind_seam(ctx: &mut Ctx, seam: &Seam, out: &mut Vec<Binding>) {
     let a = ctx.chain(&seam.a, false);
     let b = ctx.chain(&seam.b, seam.reversed);
@@ -257,6 +267,17 @@ fn bind_seam(ctx: &mut Ctx, seam: &Seam, out: &mut Vec<Binding>) {
             Loc::Edge(b0, b1, w) => Some(Binding::Edge { seam: seam.id, a: from, b0, b1, w, rest_length, stiffness }),
         }
     };
+    // A stitch rule gives both sides as many stitches, but where their corners do not face each other the samples
+    // drift apart; they are sewn stitch to stitch all the same.
+    if let (true, Some(x), Some(y)) = (seam.stitch_rule.is_some(), stitches(ctx, &a), stitches(ctx, &b)) {
+        if x.len() == y.len() {
+            for (from, to) in x.into_iter().zip(y) {
+                emit(make(from[0], Loc::Vertex(to[0]), false), out);
+                emit(make(from[1], Loc::Vertex(to[1]), false), out);
+            }
+            return;
+        }
+    }
     for (k, p) in a.pts.iter().enumerate().filter(|(_, p)| is_vertex(p)) {
         let Loc::Vertex(from) = ctx.at(p.src, p.s) else { continue };
         let x = a.cum[k] / ta * tb;

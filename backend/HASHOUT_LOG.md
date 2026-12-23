@@ -5,6 +5,7 @@ Living context for the FastAPI engine service. What would be comments in `backen
 ## Unreleased · sleeves that hang smooth
 
 - `tests/commands/test_design.py` :: `creases` · the mean angle between neighbouring triangles tells a crumpled sleeve (over 20 degrees) from one that hangs (under 18).
+- `test_the_seams_of_a_design_are_sewn_stitch_to_stitch` · a jacket has no pockets and no turned collar, so nothing but welds holds it and no gap is left after one frame.
 
 ## Unreleased · fourteen kinds of garment
 
