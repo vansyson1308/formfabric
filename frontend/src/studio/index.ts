@@ -26,9 +26,10 @@ const CLOTHS: ReadonlyArray<readonly [string, () => string, number]> = [
   ['denim_heavy_finished', () => t('Denim'), 0],
   ['cotton_jersey_knit', () => t('Jersey'), 0.25],
 ];
+const KNIT = 'cotton_jersey_knit';
 const EXAMPLES: Record<'vi' | 'en', string[]> = {
-  vi: ['áo dài đỏ cổ thuyền tay loe', 'đầm xanh navy dài qua gối, xoè, cổ vuông', 'áo thun trắng rộng tay lỡ', 'quần ống rộng màu be'],
-  en: ['red knee length dress, short sleeves', 'loose white T-shirt', 'navy A-line skirt above the knee', 'wide black trousers'],
+  vi: ['áo dài đỏ cổ thuyền tay loe', 'đầm xanh navy dài qua gối, xoè, cổ vuông', 'áo sơ mi trắng tay dài', 'áo bà ba nâu', 'áo hoodie rộng màu xám', 'chân váy xếp ly đen', 'quần ống rộng màu be'],
+  en: ['red knee length dress, short sleeves', 'loose white T-shirt', 'grey hoodie', 'white shirt with long sleeves', 'black pleated skirt', 'navy jumpsuit, wide legs'],
 };
 const IDEAS = 6;
 const TAPE: ReadonlyArray<readonly [string, () => string, number, number]> = [
@@ -52,6 +53,8 @@ export class Studio {
   private colours: Colour[] = [];
   private colour = PINK;
   private cloth = CLOTHS[0][0];
+  /** Somebody chose the cloth, so a garment does not bring its own. */
+  private chosen = false;
   private project: Project | null = null;
   private look: Preview | null = null;
   private seed = 1;
@@ -79,7 +82,7 @@ export class Studio {
       '<div class="fs-group" data-k="neckbox"><h2 data-k="neckname"></h2><div class="fs-chips" data-k="necks" role="group"></div></div>' +
       '<div class="fs-group"><h2 data-k="colourname"></h2><div class="fs-colours" data-k="colours" role="group"></div></div>' +
       '<div class="fs-group"><h2 data-k="clothname"></h2><div class="fs-chips" data-k="cloths" role="group"></div></div>' +
-      '<label class="fs-check"><input type="checkbox" data-k="opening"><span data-k="openingname"></span></label></div>' +
+      '<label class="fs-check" data-k="openbox"><input type="checkbox" data-k="opening"><span data-k="openingname"></span></label></div>' +
       '<div class="fs-stage"><div class="fs-sketch" data-k="sketch"></div><p class="fs-summary" data-k="summary" aria-live="polite"></p>' +
       '<div class="fs-tell" data-k="changed" role="status" hidden><h2></h2><ul></ul></div><div class="fs-tell is-quiet" data-k="tips" hidden><h2></h2><ul></ul></div>' +
       '<button class="cv-btn cv-btn-primary fs-make" type="button" data-a="make"></button>' +
@@ -249,7 +252,7 @@ export class Studio {
       if (design) {
         const other = !this.look || JSON.stringify(design) !== JSON.stringify(was?.design);
         if (other) this.design = design;
-        if (other || cloth !== was?.cloth) this.cloth = cloth ?? '';
+        if (other || cloth !== was?.cloth) { this.cloth = cloth ?? ''; this.chosen = true; }
         if (other || colour !== was?.colour) this.colour = colour ?? this.colour;
       } else if (!this.look) this.design = { ...(this.kindOf('dress')?.design ?? this.design) };
       await this.refresh();
@@ -273,7 +276,13 @@ export class Studio {
 
   private start(kind: string): void {
     const k = this.kindOf(kind);
-    if (k && (kind !== this.design.kind || kind !== this.look?.design.kind)) this.take({ ...k.design, stretch: this.design.stretch });
+    if (k && (kind !== this.design.kind || kind !== this.look?.design.kind)) this.take({ ...k.design, stretch: this.chosen ? this.design.stretch : k.design.stretch });
+    this.suit();
+  }
+
+  /** The usual cloth of the design, a knit for one that stretches, as long as nobody chose another. */
+  private suit(): void {
+    if (!this.chosen) this.cloth = Number(this.design.stretch ?? 0) >= 0.1 ? KNIT : CLOTHS[0][0];
   }
 
   private take(design: Design): void {
@@ -287,6 +296,7 @@ export class Studio {
 
   private pickCloth(id: string): void {
     this.cloth = id;
+    this.chosen = true;
     this.change({ stretch: CLOTHS.find((c) => c[0] === id)?.[2] ?? 0 });
   }
 
@@ -323,9 +333,10 @@ export class Studio {
       const r = await this.hooks.call<Reading>('design.read', { text, design: this.design, lang: lang() });
       if (turn !== this.turn) return;
       if (r.colour) this.colour = r.colour;
-      if (r.cloth) this.cloth = r.cloth;
+      if (r.cloth) { this.cloth = r.cloth; this.chosen = true; }
       for (const [id] of TAPE) if (r.measures?.[id]) { this.tape(id).value = String(r.measures[id] / 10); q<HTMLDetailsElement>(this.root, '.fs-print').open = true; }
       this.design = r.design;
+      this.suit();
       this.show(r);
       const missed = [
         r.later.length ? t('Not possible yet: {words}').replace('{words}', r.later.join(', ')) : '',
@@ -355,6 +366,7 @@ export class Studio {
     setHidden(this.part('neckbox'), !kind?.necks.length);
     patchList(this.part('necks'), kind?.necks ?? [], this.chips('neck', () => look.design.neck));
     patchList(this.part('cloths'), CLOTHS.map((c) => ({ id: c[0], label: c[1]() })), this.chips('cloth', () => this.cloth));
+    setHidden(this.part('openbox'), !look.may_zip);
     setChecked(this.part<HTMLInputElement>('opening'), look.design.opening === true);
     this.paintKnobs(kind, look.design, held);
     this.paintColours();

@@ -5,10 +5,11 @@ use ffb_mesh::hash::Fnv;
 use ffb_mesh::layout;
 use ffb_mesh::PanelMesh;
 use ffb_pattern::sew::{self, Binding, MeshView};
-use ffb_pattern::Garment;
+use ffb_pattern::{Garment, Panel, Point};
 use ffb_sim::{Cloth, Collider, PinPoint, SeamBind, SeamPair};
 
 use super::adapter;
+use super::covers;
 use super::drape::placement_signature;
 use super::gather;
 use super::seams;
@@ -54,6 +55,10 @@ impl Derived {
         self.list.push((base, bits, index));
         index
     }
+}
+
+fn outline(points: &[Point]) -> Vec<[f64; 2]> {
+    points.iter().map(|p| p.p).collect()
 }
 
 fn physical_for(garment: &Garment, fabric: Option<u32>) -> (u32, Physical) {
@@ -159,6 +164,7 @@ pub(crate) fn assemble(garment: &Garment, mesh: &mut MeshState, bodies: &[ffb_bo
     let pull = |seam: u32, tension: f64| if seam == 0 { tension as f32 } else { (tension as f32 * seam_k).max(1.0e-6) };
     let welded: Vec<u32> = garment.seams.iter().filter(|s| s.weld).map(|s| s.id).collect();
     let mut welds: Vec<[u32; 2]> = Vec::new();
+    let mut joined: Vec<(u32, [u32; 2])> = Vec::new();
     for binding in sewn.chain(adapter::trim_bindings(garment, &meshes)) {
         match binding {
             Binding::Pair { seam, a, b, rest_length, stiffness } => {
@@ -166,6 +172,7 @@ pub(crate) fn assemble(garment: &Garment, mesh: &mut MeshState, bodies: &[ffb_bo
                     let (va, vb) = ((sa + a.vertex as usize) as u32, (sb + b.vertex as usize) as u32);
                     if seam != 0 && rest_length <= 0.0 && welded.contains(&seam) {
                         welds.push([va, vb]);
+                        joined.push((seam, [va, vb]));
                     }
                     cloth.seams.push(SeamPair { a: va, b: vb, rest_length: rest_length as f32, stiffness: pull(seam, stiffness) });
                 }
@@ -187,6 +194,14 @@ pub(crate) fn assemble(garment: &Garment, mesh: &mut MeshState, bodies: &[ffb_bo
             }
         }
     }
+    for (top, under, id) in covers::sewn_on(garment) {
+        let flat = |p: &Panel| Some(covers::Flat { points: &meshes.get(&p.id)?.positions, base: slices.iter().find(|s| s.id == p.id)?.start, triangles: tri_ranges.get(&p.id).map(|r| &cloth.triangles[r.0..r.0 + r.1])? });
+        let (Some(a), Some(b), Some(line)) = (flat(top), flat(under), under.inner.iter().find(|i| i.id == id)) else { continue };
+        let made = covers::between(&a, &b, &outline(&top.outline), &outline(&line.points));
+        let held: Vec<u32> = cloth.binds.iter().map(|b| b.a).collect();
+        cloth.covers.extend(made.into_iter().filter(|c| !held.contains(&c.a)));
+    }
+    folds.extend(seams::seam_folds(garment, &cloth.triangles, &joined));
     let mut derived = Derived::default();
     for (id, factors) in adapter::stiffen_bands(garment, &meshes) {
         let Some(&(from, count)) = tri_ranges.get(&id) else { continue };

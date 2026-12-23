@@ -2,6 +2,10 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## Unreleased · fourteen kinds of garment
+
+- `tests/commands/test_design.py` · every kind, and the necks that change how a garment is built, is made and draped until its seams are closed and it hangs where it was drafted. The snapshot still has 328 commands; the lists of garments and necks in it are longer.
+
 ## Unreleased · printing a design
 
 - The snapshot has 328 commands. `design.print` writes one file at a path the caller names, so it is in `agent_paths.WRITES` and goes through the folder gate like every other written file. `recovery.REPLAY_DENY` keeps the crash journal from writing the file a second time.

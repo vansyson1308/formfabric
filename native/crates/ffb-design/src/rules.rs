@@ -8,7 +8,7 @@ const ROOM_BUST: f64 = 40.0;
 const ROOM_WAIST: f64 = 20.0;
 const ROOM_HIP: f64 = 40.0;
 /// Cloth pulled for a moment while dressing gives this many times what it gives while worn.
-const PULL: f64 = 1.6;
+pub(crate) const PULL: f64 = 1.6;
 /// The usable width of a common 1.5 m cloth, less seam allowance.
 const CLOTH: f64 = 1440.0;
 
@@ -97,15 +97,22 @@ fn girths(d: &Design, c: &Cut, b: &Body, out: &mut Vec<Finding>) {
         stop(Code::Breathe, c.bust, b.bust, ROOM_BUST);
     }
     if c.y_hem < b.y_waist {
-        stop(Code::WaistRoom, c.waist, b.waist, if d.kind.has_bodice() { ROOM_WAIST } else { 5.0 });
+        stop(Code::WaistRoom, if d.elastic() { c.waist_cut } else { c.waist }, b.waist, if d.kind.has_bodice() { ROOM_WAIST } else { 5.0 });
     }
-    let covered = if d.kind == Kind::Trousers { b.y_hip - 1.0 } else { c.y_slit.max(c.y_hem) };
+    let covered = if d.kind.has_legs() { b.y_hip - 1.0 } else { c.y_slit.max(c.y_hem) };
     if covered < b.y_hip {
         stop(Code::SitRoom, c.hip, b.hip, ROOM_HIP);
     }
 }
 
+/// Everything that keeps a design from being worn, then what is good to know about it.
 pub fn check(d: &Design, b: &Body) -> Vec<Finding> {
+    let mut out = stops(d, b);
+    tips(d, b, &mut out);
+    out
+}
+
+fn stops(d: &Design, b: &Body) -> Vec<Finding> {
     let c = cut(d, b);
     let give = 1.0 + d.stretch.clamp(0.0, 0.6);
     let pull = 1.0 + PULL * d.stretch.clamp(0.0, 0.6);
@@ -117,19 +124,19 @@ pub fn check(d: &Design, b: &Body) -> Vec<Finding> {
             out.push(Finding { code: Code::Collar, level: Level::Stop, have: neck.edge, need });
         }
     }
-    if let (Some(neck), false) = (&c.neck, d.opening) {
+    if let (Some(neck), false) = (&c.neck, d.opens()) {
         let need = b.head + 20.0;
         if neck.edge * pull < need {
             out.push(Finding { code: Code::Head, level: Level::Stop, have: neck.edge * pull, need });
         }
     }
-    if !d.opening {
-        let (have, need) = if d.kind.has_bodice() { (c.waist.min(c.bust), b.bust + 20.0) } else { (c.waist, b.hip + 10.0) };
+    if !d.opens() {
+        let (have, need) = if d.elastic() { (c.waist_cut, 0.95 * b.hip) } else if d.kind.has_bodice() { (c.waist.min(c.bust), b.bust + 20.0) } else { (c.waist, b.hip + 10.0) };
         if have * pull < need && c.y_hem < b.y_waist {
             out.push(Finding { code: Code::GetIn, level: Level::Stop, have: have * pull, need });
         }
     }
-    if d.kind != Kind::Trousers && c.y_hem < b.y_crotch {
+    if !d.kind.has_legs() && c.y_hem < b.y_crotch {
         let y = c.y_slit.max(c.y_hem);
         if y < b.y_crotch {
             let (have, need) = (c.girth(b, y) * (1.0 + 0.5 * (give - 1.0)), stride_girth(b, y));
@@ -138,29 +145,34 @@ pub fn check(d: &Design, b: &Body) -> Vec<Finding> {
             }
         }
     }
-    if c.sleeve > 0.6 * b.arm && c.sleeve_hem * pull < b.hand + 8.0 {
+    if c.sleeve > 0.6 * b.arm && c.cuff.is_none() && c.sleeve_hem * pull < b.hand + 8.0 {
         out.push(Finding { code: Code::Hand, level: Level::Stop, have: c.sleeve_hem * pull, need: b.hand + 8.0 });
     }
-    if d.kind == Kind::Trousers {
+    if d.kind.has_legs() && d.kind != Kind::Joggers {
         let need = if c.y_hem < b.y_knee { 1.02 * b.calf.max(b.hand * 1.55) } else { b.leg(c.y_hem) + 20.0 };
         if c.leg_hem * pull < need {
             out.push(Finding { code: Code::Foot, level: Level::Stop, have: c.leg_hem * pull, need });
         }
     }
-    if d.kind != Kind::AoDai && c.y_slit > b.y_crotch && c.y_slit > c.y_hem + 1.0 {
-        out.push(Finding { code: Code::HighSlit, level: Level::Tip, have: c.y_slit, need: b.y_crotch });
-    }
-    if d.kind != Kind::Trousers && c.hem * 0.5 > CLOTH {
-        out.push(Finding { code: Code::WideCloth, level: Level::Tip, have: c.hem * 0.5, need: CLOTH });
-    }
-    if c.y_hem < 60.0 && d.kind != Kind::Trousers {
-        out.push(Finding { code: Code::LongHem, level: Level::Tip, have: c.y_hem, need: 60.0 });
-    }
     out
 }
 
-fn stops(d: &Design, b: &Body) -> Vec<Finding> {
-    check(d, b).into_iter().filter(|f| f.level == Level::Stop).collect()
+fn tips(d: &Design, b: &Body, out: &mut Vec<Finding>) {
+    let c = cut(d, b);
+    if d.kind != Kind::AoDai && c.y_slit > b.y_crotch && c.y_slit > c.y_hem + 1.0 {
+        out.push(Finding { code: Code::HighSlit, level: Level::Tip, have: c.y_slit, need: b.y_crotch });
+    }
+    let widest = match d.kind {
+        _ if d.kind.has_legs() => 0.0,
+        Kind::Tiered | Kind::Pleated => crate::pattern(d, b).pieces.iter().map(|p| 2.0 * p.outline.line().iter().map(|q| q[0]).fold(0.0, f64::max)).fold(0.0, f64::max),
+        _ => c.hem * 0.5,
+    };
+    if widest > CLOTH {
+        out.push(Finding { code: Code::WideCloth, level: Level::Tip, have: widest, need: CLOTH });
+    }
+    if c.y_hem < 60.0 && !d.kind.has_legs() {
+        out.push(Finding { code: Code::LongHem, level: Level::Tip, have: c.y_hem, need: 60.0 });
+    }
 }
 
 fn cures(code: Code, kind: Kind) -> &'static [Knob] {
@@ -169,7 +181,7 @@ fn cures(code: Code, kind: Kind) -> &'static [Knob] {
         Code::WaistRoom => &[Knob::Waist, Knob::Fit],
         Code::Head | Code::Collar => &[Knob::NeckDepth],
         Code::GetIn => &[Knob::Waist, Knob::Fit],
-        Code::Walk if kind == Kind::Top => &[Knob::Flare, Knob::Length],
+        Code::Walk if kind.is_top() => &[Knob::Flare, Knob::Length],
         Code::Walk => &[Knob::Slit, Knob::Flare, Knob::Length],
         Code::Hand => &[Knob::SleeveFlare, Knob::Sleeve],
         Code::Foot => &[Knob::Flare, Knob::Length],
@@ -196,7 +208,7 @@ pub fn repair(design: &Design, b: &Body, held: Option<Knob>) -> (Design, Vec<Cha
         return (d, Vec::new());
     }
     let mut plans = vec![walk(&d, b, held)];
-    if !d.opening {
+    if !d.opens() && d.may_zip() {
         if let Some(why) = blocked.iter().map(|f| f.code).find(|c| matches!(c, Code::Head | Code::GetIn)) {
             let mut open = d.clone();
             open.opening = true;

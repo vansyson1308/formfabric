@@ -1,5 +1,5 @@
-use crate::pattern::{Part, Piece, P};
-use crate::{piece_name, Design, Kind, Knob, Lang, Neck};
+use crate::pattern::{Part, Pattern, Piece, P};
+use crate::{piece_name, Design, Front, Kind, Lang, Neck};
 
 use super::words::{cut_note, CutHow};
 
@@ -8,6 +8,8 @@ const SEAM: f64 = 10.0;
 const NECK: f64 = 7.0;
 const ZIP: f64 = 15.0;
 const CASING: f64 = 35.0;
+/// Outside the middle line of a buttoned front: half of the button stand, the stand turned back, and its edge.
+const STAND: f64 = OVERLAP + 30.0 + 10.0;
 
 /// A paper piece ready to cut: half a piece when it is cut on folded cloth.
 pub struct Template {
@@ -22,6 +24,10 @@ pub struct Template {
     pub notches: Vec<[P; 2]>,
     /// Where a zip or a slit ends, with what it is.
     pub stops: Vec<(P, bool)>,
+    /// Lines to iron a fold along, and whether the fold points to the body.
+    pub creases: Vec<([P; 2], bool)>,
+    /// Where a patch pocket goes.
+    pub places: Vec<Vec<P>>,
     pub grain: [P; 2],
     /// How much is turned up at the hem, and where to say so.
     pub hem: Option<(f64, P)>,
@@ -135,7 +141,7 @@ fn corner(a: &mut Vec<P>, b: &mut Vec<P>, at: P, reach: f64) {
 
 /// The turned-in casing above a straight waist: what lies below the waist, mirrored, so that it fits when folded down.
 fn casing(waist: &mut Vec<P>, before: &[P], after: &[P]) {
-    let (a, b) = (waist[0], waist[waist.len() - 1]);
+    let (a, b) = (before.last().copied().unwrap_or(waist[0]), after.first().copied().unwrap_or(waist[waist.len() - 1]));
     let l = far(a, b).max(1e-9);
     let up = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
     let high = |p: P| (p[0] - a[0]) * up[0] + (p[1] - a[1]) * up[1];
@@ -176,22 +182,39 @@ fn end_at(line: &mut Vec<P>, x: f64) {
     line.push(at);
 }
 
+/// Whether a piece is cut twice as deep and folded in half along its hem line.
+fn doubled(p: &Piece) -> bool {
+    matches!(p.part, Part::Cuff | Part::LegCuff | Part::BandFront | Part::BandBack)
+}
+
 fn allowance(p: &Piece, w: &Whole, edge: &str) -> f64 {
     let d = w.design;
     match edge {
-        "hem" if joined(p, w) => SEAM,
+        "hem" if doubled(p) => p.widths[p.widths.len() - 1].0 - p.widths[0].0 + SEAM,
+        "hem" if w.joined(p) => SEAM,
         "fold" => 0.0,
+        // The ends of a cuff with a button lie over each other.
+        "end_r" | "end_l" if p.part == Part::Cuff && !d.kind.is_ribbed() => 2.0 * SEAM,
         "opening" => ZIP,
-        "hem" if p.fan.is_some() || p.outline.edge("hem").is_some_and(|e| e.count > 1) => 15.0,
-        "hem" => match p.part {
-            Part::Sleeve => 20.0,
-            Part::LegFront | Part::LegBack => 35.0,
-            _ => 25.0,
-        },
+        "hem" => {
+            let ys = p.outline.trace("hem").into_iter().map(|q| q[1]);
+            let level = ys.clone().fold(f64::MIN, f64::max) - ys.fold(f64::MAX, f64::min) < 1.5;
+            match p.part {
+                _ if !level => 15.0,
+                Part::Sleeve => 20.0,
+                Part::LegFront | Part::LegBack => 35.0,
+                _ => 25.0,
+            }
+        }
         "slit_r" | "slit_l" => ZIP,
-        "neck_r" | "neck_l" if d.neck != Neck::Stand => NECK,
-        "armhole_r" | "armhole_l" if d.get(Knob::Sleeve) < 5.0 => NECK,
-        "waist" if !d.opening => 0.0,
+        "front" | "gap_top" | "gap_low" if d.front() == Front::Zip => ZIP,
+        "front" | "gap_top" | "gap_low" => STAND,
+        "face" => 25.0,
+        "top" if p.part == Part::Pocket && p.side != 0 => 25.0,
+        "mouth_r" | "mouth_l" => ZIP,
+        "neck_r" | "neck_l" if !d.neck.is_collar() => NECK,
+        "armhole_r" | "armhole_l" if w.pattern.cut.sleeve <= 0.0 => NECK,
+        "waist" if d.elastic() => 0.0,
         _ => SEAM,
     }
 }
@@ -248,39 +271,105 @@ fn notch(line: &[P], share: f64, out: f64) -> [P; 2] {
     [line[line.len() - 1]; 2]
 }
 
-/// The garment a piece belongs to, as far as its edges depend on it: heights of the waist and the hips above the
-/// floor, and whether a skirt is sewn to the bodice.
+/// The garment a piece belongs to, as far as its edges depend on it, with the heights of the waist and the hips above
+/// the floor.
 pub struct Whole<'a> {
     pub design: &'a Design,
+    pub pattern: &'a Pattern,
     pub waist: f64,
     pub hip: f64,
-    pub skirt: bool,
 }
 
-/// Whether the lower edge of a piece is a seam and not a hem.
-fn joined(p: &Piece, w: &Whole) -> bool {
-    w.skirt && matches!(p.part, Part::Front | Part::Back)
+impl Whole<'_> {
+    /// Whether the lower edge of a piece is a seam and not a hem.
+    fn joined(&self, p: &Piece) -> bool {
+        self.pattern.seams.iter().flat_map(|s| s.a.iter().chain(&s.b)).any(|x| x.edge == "hem" && std::ptr::eq(&self.pattern.pieces[x.piece], p))
+    }
 }
 
-/// The height above the floor where the zip of a piece ends.
+/// The outlines of the pockets on a piece, cut off at the fold when only half of the piece is on paper.
+fn places(p: &Piece, w: &Whole) -> Vec<Vec<P>> {
+    let on = w.pattern.patches.iter().filter(|x| std::ptr::eq(&w.pattern.pieces[x.on], p));
+    on.map(|x| {
+        let line: Vec<P> = w.pattern.pieces[x.piece].outline.line().iter().map(|q| [q[0] + x.at[0], q[1] + x.at[1]]).collect();
+        if p.side != 0 {
+            return line.iter().chain(&line[..1]).copied().collect();
+        }
+        let Some(first) = (0..line.len()).find(|i| line[*i][0] >= 0.0 && line[(*i + line.len() - 1) % line.len()][0] < 0.0) else { return line };
+        let half: Vec<P> = (0..line.len()).map(|i| line[(first + i) % line.len()]).take_while(|q| q[0] >= 0.0).collect();
+        [[0.0, half[0][1]]].into_iter().chain(half.iter().copied()).chain([[0.0, half[half.len() - 1][1]]]).collect()
+    })
+    .collect()
+}
+
+/// The lines to fold a piece along: its pleats, and the outer edge of a button stand.
+fn folds(p: &Piece, w: &Whole) -> Vec<([P; 2], bool)> {
+    let mut out: Vec<([P; 2], bool)> = p.creases.iter().filter(|c| p.side != 0 || c.from[0] > 1.0).map(|c| ([c.from, c.to], c.inward)).collect();
+    if w.design.front() == Front::Buttons && p.side > 0 {
+        let ys: Vec<f64> = ["front", "gap_top", "gap_low"].iter().flat_map(|e| p.outline.trace(e)).map(|q| q[1]).collect();
+        if !ys.is_empty() {
+            out.push(([[-OVERLAP, ys.iter().copied().fold(f64::MIN, f64::max)], [-OVERLAP, ys.iter().copied().fold(f64::MAX, f64::min)]], false));
+        }
+    }
+    out
+}
+
+/// What a piece is called on paper, where two pieces of one kind need telling apart.
+fn name(p: &Piece, w: &Whole, l: Lang) -> String {
+    let plain = piece_name(&Piece { side: 0, ..p.clone() }, l);
+    match p.part {
+        Part::Cuff if !w.design.kind.is_ribbed() => if l == Lang::Vi { "Măng sét" } else { "Cuff" }.to_string(),
+        Part::Collar if w.design.neck == Neck::Shirt => if l == Lang::Vi { "Chân cổ" } else { "Collar stand" }.to_string(),
+        Part::TierFront | Part::TierBack => {
+            let k = 2 + w.pattern.pieces.iter().take_while(|q| !std::ptr::eq(*q, p)).filter(|q| q.part == p.part).count();
+            format!("{plain} {k}")
+        }
+        _ if p.side != 0 => plain,
+        _ => piece_name(p, l),
+    }
+}
+
+/// The height above the floor where the zip in the back of a piece ends.
 fn zip(p: &Piece, w: &Whole) -> Option<f64> {
     let d = w.design;
-    if !d.opening {
+    if !d.opening || !d.may_zip() {
         return None;
     }
     match p.part {
         Part::Back => Some(if d.kind == Kind::Top { w.waist } else { w.hip }),
+        // The zip stays in the first tier; the gathers below it give the room.
+        Part::SkirtBack if d.kind == Kind::Tiered => Some(w.hip.max(p.level + p.outline.line().iter().map(|q| q[1]).fold(f64::MAX, f64::min) + 22.0)),
         Part::SkirtBack | Part::LegBack => Some(w.hip),
         _ => None,
     }
 }
 
+/// How far the edge of a finished button stand lies outside the middle line.
+const OVERLAP: f64 = 15.0;
+
+/// A collar whose ends reach to the edges of the button stands, with a mark where it passes the middle line.
+fn over_the_stand(p: &Piece) -> Piece {
+    let mut out = p.clone();
+    let half = p.widths[0].1;
+    for n in out.outline.nodes.iter_mut().filter(|n| n.p[0].abs() > half - 10.0) {
+        let by = OVERLAP * n.p[0].signum();
+        for q in [Some(&mut n.p), n.h_in.as_mut(), n.h_out.as_mut()].into_iter().flatten() {
+            q[0] += by;
+        }
+    }
+    let t = OVERLAP / out.outline.length("bottom_r").max(1.0);
+    out.notches.extend([("bottom_r", 1.0 - t), ("bottom_l", t)]);
+    out
+}
+
 /// The paper for one piece, or none for the second of a mirrored pair.
 pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
-    if p.side < 0 {
+    let d = w.design;
+    let lengthened = (p.part == Part::Collar && d.front() == Front::Buttons).then(|| over_the_stand(p));
+    let p = lengthened.as_ref().unwrap_or(p);
+    if p.side < 0 || p.part == Part::Waistband && d.elastic() {
         return None;
     }
-    let d = w.design;
     let zip = zip(p, w);
     let whole = p.side != 0;
     let edges = if whole { p.outline.edges.iter().map(|e| (e.name, p.outline.trace(e.name))).collect() } else { half(p, if zip.is_some() { "opening" } else { "fold" }) };
@@ -303,7 +392,7 @@ pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
         lines[i].1 = a;
         lines[j].1 = b;
     }
-    if let Some(i) = edges.iter().position(|e| e.0 == "waist").filter(|_| !d.opening) {
+    if let Some(i) = edges.iter().position(|e| e.0 == "waist").filter(|_| d.elastic()) {
         let (before, after) = (lines[(i + n - 1) % n].1.clone(), lines[(i + 1) % n].1.clone());
         casing(&mut lines[i].1, &before, &after);
     }
@@ -335,7 +424,7 @@ pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
     let hem = edges.iter().find(|e| e.0 == "hem").map(|(_, line)| {
         let by = allowance(p, w, "hem");
         (by, notch(line, 0.5, 0.0)[0])
-    }).filter(|_| !joined(p, w));
+    }).filter(|_| !doubled(p) && !w.joined(p) && p.part != Part::Hood);
     if let Some((_, line)) = edges.iter().find(|e| e.0 == "slit_r") {
         stops.push((line[line.len() - 1], false));
     }
@@ -344,14 +433,14 @@ pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
     let reach = 0.3 * (high[1] - low[1]);
     let mid = 0.5 * (low[1] + high[1]);
     let how = match p.part {
-        Part::Collar | Part::Waistband => CutHow::TwoLayers,
+        Part::Collar | Part::ShirtCollar | Part::Waistband => CutHow::TwoLayers,
+        Part::Pocket if whole && !w.pattern.pieces.iter().any(|q| q.part == Part::Pocket && q.side < 0) => CutHow::Single,
         _ if whole => CutHow::Pair,
         _ if zip.is_some() => CutHow::TwoWithZip,
         _ => CutHow::OnFold,
     };
-    let name = if whole { piece_name(&Piece { side: 0, ..p.clone() }, l) } else { piece_name(p, l) };
     Some(Template {
-        name,
+        name: name(p, w, l),
         note: cut_note(how, l).to_string(),
         part: p.part,
         sew,
@@ -359,6 +448,8 @@ pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
         fold: edges.iter().find(|e| e.0 == "fold").map(|e| [e.1[0], e.1[1]]),
         notches,
         stops,
+        creases: folds(p, w),
+        places: places(p, w),
         grain: [[x, mid - reach], [x, mid + reach]],
         hem,
         opened,

@@ -8,8 +8,8 @@ mod tests;
 mod tile;
 mod words;
 
-use crate::pattern::{Part, P};
-use crate::{describe, kind_name, pattern, sketch, Cut, Design, Form, Lang, Role};
+use crate::pattern::{Part, Pattern, P};
+use crate::{describe, kind_name, pattern, sketch, Design, Form, Front, Lang, Role};
 
 use pdf::{text_width, wrap, Dash, Page};
 use template::{bounds, template, Template, Whole};
@@ -36,18 +36,20 @@ fn page_name(column: usize, row: usize) -> String {
 }
 
 /// What the papers of a garment say about how it is made.
-fn make<'a>(d: &'a Design, cut: &'a Cut, parts: Vec<Part>, all: &[Template]) -> Make<'a> {
+fn make<'a>(d: &'a Design, p: &'a Pattern, all: &[Template]) -> Make<'a> {
     let opened: f64 = all.iter().map(|t| t.opened).sum();
+    let front: f64 = if d.front() == Front::Whole { 0.0 } else { p.pieces.iter().filter(|q| q.side >= 0).map(|q| ["front", "gap_top", "gap_low"].map(|e| q.outline.length(e)).iter().sum::<f64>()).sum() };
     let hem = |sleeve: bool| all.iter().filter(|t| (t.part == Part::Sleeve) == sleeve).filter_map(|t| t.hem.map(|h| h.0)).next().unwrap_or(0.0);
     Make {
         design: d,
-        cut,
+        cut: &p.cut,
+        front,
         zip: (opened > 0.0).then(|| (opened / 50.0).ceil() * 5.0),
         apart: opened > 0.0 && !all.iter().any(|t| t.stops.iter().any(|s| s.1)),
         slit: all.iter().any(|t| t.stops.iter().any(|s| !s.1)),
         hem: hem(false),
         cuff: hem(true),
-        parts,
+        parts: all.iter().map(|t| t.part).collect(),
     }
 }
 
@@ -55,10 +57,9 @@ fn make<'a>(d: &'a Design, cut: &'a Cut, parts: Vec<Part>, all: &[Template]) -> 
 pub fn kit(d: &Design, form: &dyn Form, l: Lang) -> Kit {
     let b = form.body();
     let p = pattern(d, form);
-    let parts: Vec<Part> = p.pieces.iter().map(|q| q.part).collect();
-    let whole = Whole { design: d, waist: b.y_waist, hip: b.y_hip, skirt: parts.contains(&Part::SkirtFront) };
+    let whole = Whole { design: d, pattern: &p, waist: b.y_waist, hip: b.y_hip };
     let templates: Vec<Template> = p.pieces.iter().filter_map(|q| template(q, &whole, l)).collect();
-    let make = make(d, &p.cut, parts, &templates);
+    let make = make(d, &p, &templates);
     let mut wide: Vec<P> = CLOTHS.iter().filter_map(|w| cloth(&templates, *w).map(|m| [w / 1000.0, m])).collect();
     if wide.is_empty() {
         let w = narrowest(&templates);
@@ -237,6 +238,12 @@ fn draw(page: &mut Page, t: &Template, q: P, number: usize, l: Lang) {
     for n in &t.notches {
         page.line(&moved(n), false, 0.5, Dash::Solid);
     }
+    for line in &t.places {
+        page.line(&moved(line), false, 0.25, Dash::Short);
+    }
+    for (line, inward) in &t.creases {
+        page.line(&moved(line), false, 0.3, if *inward { Dash::Short } else { Dash::Long });
+    }
     let (low, high) = bounds(&t.sew);
     let small = (high[1] - low[1]).min(high[0] - low[0]) < 90.0;
     for (p, is_zip) in &t.stops {
@@ -256,7 +263,7 @@ fn draw(page: &mut Page, t: &Template, q: P, number: usize, l: Lang) {
     let (x, middle) = (a[0] + 6.0, 0.5 * (a[1] + b[1]));
     let name = format!("{number}. {}", t.name);
     if small {
-        let size = if t.part == Part::Collar { 3.2 } else { 3.6 };
+        let size = if matches!(t.part, Part::Collar | Part::ShirtCollar) { 3.2 } else { 3.6 };
         page.text([at(low)[0] + 12.0, middle + 2.0], 1.3 * size, &name);
         page.text([at(low)[0] + 12.0, middle - 4.0], size, &format!("{}. {}", t.note, if t.fold.is_some() { words::fold_note(l) } else { "" }));
         return;

@@ -1,7 +1,7 @@
 use super::outline::far;
 use super::*;
 use crate::ideas::Dice;
-use crate::{repair, Body, Neck, KNOBS};
+use crate::{repair, Body, KNOBS};
 
 fn people() -> Vec<Body> {
     vec![
@@ -18,12 +18,14 @@ fn worn(count: usize) -> impl Iterator<Item = (Design, Body)> {
     let mut dice = Dice::new(11);
     let bodies = people();
     (0..count).map(move |i| {
-        let b = bodies[i % bodies.len()].clone();
-        let mut d = Design::new(Kind::ALL[(dice.unit() * 5.0) as usize % 5]);
+        let b = bodies[i / Kind::ALL.len() % bodies.len()].clone();
+        let mut d = Design::new(Kind::ALL[i % Kind::ALL.len()]);
         for k in KNOBS {
             d.set(k, 100.0 * dice.unit());
         }
-        d.neck = Neck::ALL[(dice.unit() * 5.0) as usize % 5];
+        if let Some(n) = d.kind.necks().get((dice.unit() * d.kind.necks().len() as f64) as usize) {
+            d.neck = *n;
+        }
         d.stretch = if dice.unit() < 0.3 { 0.25 } else { 0.0 };
         (repair(&d, &b, None).0, b)
     })
@@ -95,6 +97,10 @@ fn the_two_sides_of_every_seam_have_the_same_length() {
             let (one, two) = (p.side(&s.a), p.side(&s.b));
             assert!(one > 10.0 && two > 10.0, "{} of {d:?} on {b:?}", s.name);
             let ease = one / two - 1.0;
+            if s.gathered {
+                assert!((-0.012..0.75).contains(&ease), "{} gathers {one:.1} into {two:.1} in {d:?} on {b:?}", s.name);
+                continue;
+            }
             let most = if s.name.starts_with("armhole") { 0.06 } else { 0.012 };
             assert!(ease.abs() < most, "{} is {one:.1} against {two:.1} in {d:?} on {b:?}", s.name);
         }
@@ -118,12 +124,14 @@ fn the_pattern_has_the_finished_sizes_the_cut_promises() {
     for (d, b) in worn(1500) {
         let p = pattern(&d, &b);
         let c = &p.cut;
-        let sum = |edge: &str| p.pieces.iter().map(|x| x.outline.length(edge)).sum::<f64>();
         let close = |have: f64, want: f64, what: &str| assert!((have / want - 1.0).abs() < 0.025, "{what} is {have:.0}, not {want:.0}, in {d:?} on {b:?}");
         match d.kind {
-            Kind::Trousers => {
-                close(sum("hem"), 2.0 * c.leg_hem, "the leg hem");
-                close(sum("waist"), c.waist, "the waist");
+            Kind::Trousers | Kind::Joggers | Kind::Jumpsuit => {
+                let legs = |edge: &str| p.pieces.iter().filter(|x| matches!(x.part, Part::LegFront | Part::LegBack)).map(|x| x.outline.length(edge)).sum::<f64>();
+                close(legs("hem"), 2.0 * c.leg_hem, "the leg hem");
+                if d.kind != Kind::Jumpsuit {
+                    close(legs("waist"), c.waist_cut, "the waist");
+                }
                 let (front, back) = (piece(&p, Part::LegFront), piece(&p, Part::LegBack));
                 let node = |x: &Piece, y: f64| x.outline.trace("side").iter().map(|q| (q[0].abs(), (q[1] - y).abs())).min_by(|a, b| a.1.total_cmp(&b.1)).map_or(0.0, |q| q.0);
                 let hip = (b.y_hip - front.level).min(-80.0);
@@ -132,17 +140,19 @@ fn the_pattern_has_the_finished_sizes_the_cut_promises() {
                 let thigh = 0.5 * c.hip + fork(front) + fork(back);
                 assert!(thigh >= 0.975 * c.thigh.min(0.5 * c.hip + 0.24 * b.hip) && thigh > b.thigh * (1.0 - 0.35 * d.stretch), "the thigh is {thigh:.0} in {d:?} on {b:?}");
                 let low = front.outline.line().iter().map(|q| q[1]).fold(f64::MAX, f64::min);
-                assert!((front.level + low - c.y_hem).abs() < 0.5, "the hem of {d:?}");
+                assert!((front.level + low - c.y_hem - if d.kind == Kind::Joggers { 60.0 } else { 0.0 }).abs() < 0.5, "the hem of {d:?}");
             }
             Kind::Skirt => {
-                close(sum("top"), c.waist, "the waistband");
+                close(piece(&p, Part::Waistband).outline.length("top"), c.waist, "the waistband");
                 let hip = |part: Part| piece(&p, part).half_at(b.y_hip).unwrap_or(0.0);
                 assert!(c.hip < 1.02 * cut(&d, &b).hip || d.get(Knob::Flare) > 0.0, "the hip of {d:?}");
                 close(2.0 * (hip(Part::SkirtFront) + hip(Part::SkirtBack)), c.hip, "the hip");
                 close(piece(&p, Part::SkirtFront).outline.length("hem") + piece(&p, Part::SkirtBack).outline.length("hem"), c.hem, "the hem");
             }
+            // Its front ends in two points, longer than the line round the body.
+            Kind::Vest => {}
             _ => {
-                let hem = p.pieces.iter().filter(|x| !matches!(x.part, Part::Sleeve)).filter(|x| !p.seams.iter().flat_map(|s| &s.b).any(|s| s.edge == "hem" && p.pieces[s.piece] == **x));
+                let hem = p.pieces.iter().filter(|x| !matches!(x.part, Part::Sleeve | Part::Cuff)).filter(|x| !p.seams.iter().flat_map(|s| s.a.iter().chain(&s.b)).any(|s| s.edge == "hem" && p.pieces[s.piece] == **x));
                 close(hem.map(|x| x.outline.length("hem")).sum(), c.hem, "the hem");
             }
         }
@@ -152,13 +162,14 @@ fn the_pattern_has_the_finished_sizes_the_cut_promises() {
             close(across(front) + across(back), c.bust, "the bust");
             let n = c.neck.as_ref().expect("a bodice has a neck");
             let edge = |o: &Outline| o.length("neck_r") + o.length("neck_l");
-            close(edge(front) + edge(back), n.edge, "the neck");
+            let other = if d.front() == crate::Front::Whole { 0.0 } else { edge(&p.pieces[2].outline) };
+            close(edge(front) + edge(back) + other, n.edge, "the neck");
         }
         if c.sleeve > 0.0 {
             let s = p.pieces.iter().find(|x| x.part == Part::Sleeve).expect("a sleeve");
             close(s.outline.length("hem"), c.sleeve_hem, "the sleeve hem");
             let along: Vec<f64> = s.outline.line().iter().map(|q| q[1]).collect();
-            close(along.iter().copied().fold(f64::MIN, f64::max) - along.iter().copied().fold(f64::MAX, f64::min), c.sleeve, "the sleeve");
+            close(along.iter().copied().fold(f64::MIN, f64::max) - along.iter().copied().fold(f64::MAX, f64::min), c.sleeve - c.cuff.map_or(0.0, |x| x.deep), "the sleeve");
             let asked = cut(&d, &b).sleeve;
             assert!(c.sleeve < asked + 1.0 || (asked < 75.0 && c.sleeve < 76.0), "a sleeve of {:.0} instead of {asked:.0} in {d:?}", c.sleeve);
         }
@@ -167,13 +178,13 @@ fn the_pattern_has_the_finished_sizes_the_cut_promises() {
 
 #[test]
 fn the_cloth_goes_round_a_curved_body_at_every_height() {
-    for (d, b) in worn(1500).filter(|(d, _)| d.kind != Kind::Trousers) {
+    for (d, b) in worn(1500).filter(|(d, _)| !d.kind.has_legs()) {
         let form = Curved(b);
         let p = pattern(&d, &form);
         let b = &form.0;
         let snug = 1.0 - 0.35 * d.stretch;
         for y in (b.y_hip.ceil() as i64..b.y_bust.floor() as i64 - 40).step_by(7).map(|y| y as f64) {
-            let have: Vec<f64> = p.pieces.iter().filter(|x| x.side == 0 && !matches!(x.part, Part::Collar | Part::Waistband)).filter_map(|x| x.half_at(y)).collect();
+            let have: Vec<f64> = p.pieces.iter().filter(|x| x.side == 0 && !matches!(x.part, Part::Collar | Part::ShirtCollar | Part::Waistband | Part::Pocket)).filter_map(|x| x.half_at(y)).collect();
             if have.len() < 2 {
                 continue;
             }
@@ -227,7 +238,7 @@ fn shorts_can_be_as_short_and_as_loose_as_the_knobs_go() {
 fn the_right_side_is_the_left_side_turned_over() {
     for (d, b) in worn(300) {
         let p = pattern(&d, &b);
-        for left in p.pieces.iter().filter(|x| x.side > 0) {
+        for left in p.pieces.iter().filter(|x| x.side > 0 && (x.part != Part::Pocket || d.kind != Kind::Shirt)) {
             let right = p.pieces.iter().find(|x| x.side < 0 && x.part == left.part).expect("the other side");
             for e in &left.outline.edges {
                 let (one, mut two) = (left.outline.trace(e.name), right.outline.trace(e.name));

@@ -7,6 +7,7 @@ const DRESS: Design = { kind: 'dress', neck: 'round', opening: true, stretch: 0,
 const KINDS = [
   { id: 'dress', label: 'Dress', knobs: KNOBS, necks: [{ id: 'round', label: 'round neck' }, { id: 'v', label: 'V-neck' }], design: DRESS },
   { id: 'skirt', label: 'Skirt', knobs: KNOBS, necks: [], design: { kind: 'skirt', length: 40, flare: 40 } },
+  { id: 'hoodie', label: 'Hoodie', knobs: KNOBS, necks: [{ id: 'hood', label: 'hood' }], design: { kind: 'hoodie', neck: 'hood', opening: false, stretch: 0.15, length: 45, flare: 40 } },
 ];
 
 /** An engine that needs a skirt of at least 30 flare to walk in, and draws a square as wide as the flare. */
@@ -20,6 +21,7 @@ function preview(design: Design): Preview {
     changes: asked < 30 ? [{ because: 'walk', text: 'Wider at the hem, so you can walk', knob: 'flare' }] : [],
     findings: [],
     height: 1600,
+    may_zip: design.kind !== 'hoodie',
     sketch: [{ role: 'cloth', closed: true, points: [[0, 0], [flare, 0], [flare, 100], [0, 100]] }],
   };
 }
@@ -168,6 +170,19 @@ describe('the design screen', () => {
     await settled();
     expect([body.hidden, root.querySelector<HTMLElement>('[data-k="stopped"]')!.hidden]).toEqual([false, true]);
     expect(root.querySelectorAll('.fs-idea')).toHaveLength(2);
+  });
+
+  it('takes the stretch of a garment meant for a knit, and offers no zip where it is pulled on', async () => {
+    const { studio, root, calls } = rig();
+    studio.open();
+    await settled();
+    const box = root.querySelector<HTMLElement>('[data-k="openbox"]');
+    expect(box?.hidden).toBe(false);
+    [...root.querySelectorAll<HTMLButtonElement>('[data-k="kinds"] button')].find((b) => b.textContent === 'Hoodie')?.click();
+    await settled();
+    expect(calls.filter((c) => c[0] === 'design.preview').at(-1)?.[1].design).toMatchObject({ kind: 'hoodie', stretch: 0.15 });
+    expect(box?.hidden).toBe(true);
+    expect(root.querySelector('[data-k="cloths"] [aria-pressed="true"]')?.textContent).toBe('Jersey');
   });
 
   it('draws what a sentence says and tells what it could not do', async () => {

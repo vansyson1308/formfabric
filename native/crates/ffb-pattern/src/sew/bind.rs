@@ -79,7 +79,8 @@ fn inner_source(panel: &Panel, inner: u32, mesh: &MeshView) -> Option<Source> {
     }
     let pos = run.iter().map(|v| mesh.positions.get(*v as usize).copied()).collect::<Option<Vec<_>>>()?;
     let mut top = 0.0f64;
-    let u = pos
+    let whole = shape.closed && run.first() == run.last();
+    let mut u: Vec<f64> = pos
         .iter()
         .map(|p| {
             let near = path::nearest(&shape.points, shape.closed, *p);
@@ -87,6 +88,9 @@ fn inner_source(panel: &Panel, inner: u32, mesh: &MeshView) -> Option<Source> {
             top
         })
         .collect();
+    if let (true, Some(end)) = (whole, u.last_mut()) {
+        *end = path::seg_count(shape.points.len(), true) as f64;
+    }
     Some(Source { panel: panel.id, verts: run.clone(), u, pos })
 }
 

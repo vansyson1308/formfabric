@@ -1,19 +1,40 @@
-use crate::{Cut, Kind, Neck, NeckLine};
+use crate::{Cut, Front, Kind, Neck, NeckLine};
 
 use super::outline::{bezier, length, mid, Outline, Pen, P};
-use super::{lower, seam, sleeve, whole, Form, Part, Piece, Seam, FRONT_SHARE};
+use super::{collar, lower, seam, sleeve, whole, Form, Part, Piece, Seam, Span, FRONT_SHARE};
 
 /// The heights of a bodice from its underarm line, and how far to the side its corners are.
+#[derive(Clone)]
 struct Frame {
     y0: f64,
     tip: P,
     neck: P,
     scoop: f64,
     low: f64,
+    /// What the front reaches higher than the back, halved, at the neck and at the shoulder tip.
+    balance: [f64; 2],
+    strap: bool,
+}
+
+impl Frame {
+    /// The frame of the front or the back piece: the front reaches higher at the neck, and the shoulder tips move so
+    /// that both shoulder seams stay equally long.
+    fn facing(&self, back: bool) -> Frame {
+        let sign = if back { -1.0 } else { 1.0 };
+        let (dx, dy) = (self.tip[0] - self.neck[0], self.neck[1] - self.tip[1]);
+        let [neck, tip] = self.balance;
+        let half = dx.hypot(dy);
+        let rise = dy + sign * (neck - tip);
+        let across = (half * half - rise * rise).max(0.0).sqrt();
+        Frame { neck: [self.neck[0], self.neck[1] + sign * neck], tip: [self.neck[0] + across, self.tip[1] + sign * tip], ..self.clone() }
+    }
 }
 
 fn armhole(f: &Frame, side: P) -> [P; 4] {
     let dx = side[0] - f.tip[0];
+    if f.strap {
+        return [f.tip, [f.tip[0] + 0.05 * dx, f.tip[1] * 0.35], [f.tip[0] + 0.3 * dx, 0.12 * f.tip[1]], side];
+    }
     [f.tip, [f.tip[0] - f.scoop, f.tip[1] * 0.6], [f.tip[0] + 0.5 * dx, side[1] + f.low * f.tip[1]], side]
 }
 
@@ -22,20 +43,27 @@ fn arm_length(f: &Frame, half: f64) -> f64 {
     length(&(0..=48).map(|k| bezier(p, f64::from(k) / 48.0)).collect::<Vec<_>>())
 }
 
+/// How wide a shoulder strap is.
+const STRAP: f64 = 16.0;
+const TIGHT: f64 = 8.0;
+
 /// Lowers the underarm until the armhole is as long as the arm and its sleeve need.
 fn frame(c: &Cut, form: &dyn Form, n: &NeckLine) -> Frame {
     let b = form.body();
     let (tip, base) = (form.shoulder(), form.neck());
     let bare = c.sleeve <= 0.0;
-    let tip_x = if bare { (tip[0] - 22.0).max(n.half_width + 40.0).min(tip[0]) } else { tip[0] };
+    let strap = n.kind == Neck::Straps;
+    let tip_x = if strap { n.half_width + STRAP } else if bare { (tip[0] - 22.0).max(n.half_width + 40.0).min(tip[0]) } else { tip[0] };
     let line = |x: f64| base[1] + (tip[1] - base[1]) * ((x - base[0]) / (tip[0] - base[0]).max(1.0)).min(1.0);
     let need = form.armhole().max(c.sleeve_top / 1.76);
     let floor = (b.y_waist + 60.0).max(c.y_hem + 25.0);
+    // Straps carry the garment, and legs push a bodice up: both leave no length to spare over the shoulder.
+    let tight = if strap || c.kind.has_legs() { TIGHT } else { 0.0 };
     let mut drop = 12.0;
     loop {
         let y0 = form.underarm() - drop;
-        let up = |x: f64| form.up(y0, line(x), form.out(line(x), x));
-        let f = Frame { y0, tip: [form.out(line(tip_x), tip_x), up(tip_x)], neck: [n.half_width, up(n.half_width)], scoop: if bare { 14.0 } else { 4.0 }, low: if bare { 0.16 } else { 0.10 } };
+        let up = |x: f64| form.up(y0, line(x), form.out(line(x), x)) - tight;
+        let f = Frame { y0, tip: [form.out(line(tip_x), tip_x), up(tip_x)], neck: [n.half_width, if strap { up(tip_x) + 2.0 } else { up(n.half_width) }], scoop: if bare { 14.0 } else { 4.0 }, low: if bare { 0.16 } else { 0.10 }, balance: [n.half_width, tip_x].map(|x| form.balance(y0, line(x), x)), strap };
         if drop > 140.0 || y0 - 3.0 < floor || arm_length(&f, c.bust / 4.0) >= need {
             return f;
         }
@@ -112,7 +140,29 @@ struct Sides {
     slit: Option<f64>,
 }
 
-fn bodice(f: &Frame, s: &Sides, n: &NeckLine, back: bool) -> Outline {
+/// How a front that opens is closed again: how far it stays open at the neck and at the hem, and how far its corner
+/// hangs below the hem.
+#[derive(Clone, Copy, Default)]
+struct Closing {
+    neck: f64,
+    hem: f64,
+    point: f64,
+}
+
+fn closing(kind: Kind, neck: Neck, long: f64) -> Closing {
+    let c = match (kind, neck) {
+        (Kind::Jacket, _) => Closing { neck: 95.0, ..Closing::default() },
+        (Kind::Vest, _) => Closing { hem: 45.0, point: 42.0, ..Closing::default() },
+        (_, Neck::Shirt) => Closing { neck: 60.0, hem: 70.0, point: 0.0 },
+        _ => Closing { hem: 60.0, ..Closing::default() },
+    };
+    let k = (long / 400.0).min(1.0);
+    Closing { neck: c.neck * k, hem: c.hem * k, point: c.point }
+}
+
+/// One piece of a bodice. `middle` is set for the wearer's left half of a front that opens.
+fn bodice(f: &Frame, s: &Sides, n: &NeckLine, back: bool, middle: Option<Closing>) -> Outline {
+    let f = &f.facing(back);
     let sgn = if back { -FRONT_SHARE } else { FRONT_SHARE };
     let side: Vec<P> = s.line.iter().map(|p| [p[0] + sgn, p[1]]).collect();
     let end = side[side.len() - 1];
@@ -128,12 +178,13 @@ fn bodice(f: &Frame, s: &Sides, n: &NeckLine, back: bool) -> Outline {
         gap = Some((top, side[k + 1..side.len() - 1].iter().rev().filter(|p| p[1] < y - 25.0).copied().collect::<Vec<P>>()));
     }
     let left = |p: P| [-p[0], p[1]];
-    let mut pen = Pen::at(left(foot));
-    pen = if rise < 1.5 {
-        pen.line("hem", foot)
-    } else {
-        let lean = 2.0 * rise / end[0];
-        pen.curves("hem", &hem_parts(end[0], end[1], rise, lean))
+    let hem = hem_parts(end[0], end[1], rise, 2.0 * rise / end[0]);
+    let mut pen = match middle {
+        Some(m) if m.point > 0.0 => Pen::at([0.0, end[1] - 0.2 * m.point]).corners("hem", &[[0.16 * end[0], end[1] - m.point], foot]),
+        Some(_) if rise < 1.5 => Pen::at([0.0, end[1]]).line("hem", foot),
+        Some(_) => Pen::at([0.0, end[1]]).curves("hem", &hem[1..]),
+        None if rise < 1.5 => Pen::at(left(foot)).corners("hem", &[[0.0, end[1]], foot]),
+        None => Pen::at(left(foot)).curves("hem", &hem),
     };
     if let Some((top, below)) = &gap {
         let mut run = below.clone();
@@ -150,7 +201,20 @@ fn bodice(f: &Frame, s: &Sides, n: &NeckLine, back: bool) -> Outline {
     };
     let climb = split([arm[3], arm[2], arm[1], arm[0]]);
     pen = pen.curves("armhole_r", &climb).line("shoulder_r", f.neck);
-    pen = neck(pen, f.neck, n, back);
+    pen = neck_right(pen, f.neck, n, back);
+    if let Some(m) = middle {
+        let top = f.neck[1] - n.front_drop;
+        let low = end[1] - 0.2 * m.point;
+        if m.neck > 0.0 {
+            pen = pen.line("gap_top", [0.0, top - m.neck]);
+        }
+        pen = pen.line("front", [0.0, low + m.hem]);
+        if m.hem > 0.0 {
+            pen = pen.line("gap_low", [0.0, low]);
+        }
+        return pen.done();
+    }
+    pen = neck_left(pen, f.neck, n, back);
     let fall = split([left(arm[0]), left(arm[1]), left(arm[2]), left(arm[3])]);
     pen = pen.line("shoulder_l", left(f.tip)).curves("armhole_l", &fall);
     let mut down: Vec<P> = up.iter().rev().skip(1).map(|p| left(*p)).collect();
@@ -169,17 +233,30 @@ fn bodice(f: &Frame, s: &Sides, n: &NeckLine, back: bool) -> Outline {
     pen.done()
 }
 
-fn neck(pen: Pen, from: P, n: &NeckLine, back: bool) -> Pen {
-    const ROUND: f64 = 0.552;
+const ROUND: f64 = 0.552;
+
+fn is_square(n: &NeckLine, back: bool) -> bool {
+    n.kind == Neck::Straps || n.kind == Neck::Square && !back
+}
+
+fn neck_right(pen: Pen, from: P, n: &NeckLine, back: bool) -> Pen {
     let (w, y) = (from[0], from[1]);
     let drop = if back { n.back_drop } else { n.front_drop };
     let base = [0.0, y - drop];
     match n.kind {
-        Neck::V if !back => pen.line("neck_r", base).line("neck_l", [-w, y]),
-        Neck::Square if !back => pen.corners("neck_r", &[[w, y - drop], base]).corners("neck_l", &[[-w, y - drop], [-w, y]]),
-        _ => pen
-            .curves("neck_r", &[[[w, y - ROUND * drop], [ROUND * w, y - drop], base]])
-            .curves("neck_l", &[[[-ROUND * w, y - drop], [-w, y - ROUND * drop], [-w, y]]]),
+        _ if is_square(n, back) => pen.corners("neck_r", &[[w, y - drop], base]),
+        Neck::V if !back => pen.line("neck_r", base),
+        _ => pen.curves("neck_r", &[[[w, y - ROUND * drop], [ROUND * w, y - drop], base]]),
+    }
+}
+
+fn neck_left(pen: Pen, from: P, n: &NeckLine, back: bool) -> Pen {
+    let (w, y) = (from[0], from[1]);
+    let drop = if back { n.back_drop } else { n.front_drop };
+    match n.kind {
+        _ if is_square(n, back) => pen.corners("neck_l", &[[-w, y - drop], [-w, y]]),
+        Neck::V if !back => pen.line("neck_l", [-w, y]),
+        _ => pen.curves("neck_l", &[[[-ROUND * w, y - drop], [-w, y - ROUND * drop], [-w, y]]]),
     }
 }
 
@@ -188,11 +265,40 @@ fn needs_waist_seam(c: &Cut, y_waist: f64, y_hip: f64) -> bool {
     c.kind == Kind::Dress && c.y_hem < y_hip - 60.0 && y_waist > c.y_hem && (c.hem - c.hip) / 4.0 > 0.3 * (y_hip - c.y_hem)
 }
 
-pub(crate) fn draw(c: &mut Cut, form: &dyn Form, fit: f64) -> (Vec<Piece>, Vec<Seam>) {
+/// The part of the front at one side of the wearer. A front in one piece is piece 0; a front that opens is piece 0 on
+/// the left and piece 2 on the right.
+pub(crate) fn front(split: bool, left: bool, edges: [&'static str; 2]) -> Span {
+    match (split, left) {
+        (_, true) => whole(0, edges[0]),
+        (false, false) => whole(0, edges[1]),
+        (true, false) => whole(2, edges[0]),
+    }
+}
+
+pub(crate) const SIDE: [&str; 2] = ["side_r", "side_l"];
+pub(crate) const NECK: [&str; 2] = ["neck_r", "neck_l"];
+pub(crate) const ARMHOLE: [&str; 2] = ["armhole_r", "armhole_l"];
+const SHOULDER: [&str; 2] = ["shoulder_r", "shoulder_l"];
+
+/// The lower edge of the front from the wearer's right to the left.
+pub(crate) fn front_hem(split: bool) -> Vec<Span> {
+    if split { vec![whole(2, "hem"), whole(0, "hem")] } else { vec![whole(0, "hem")] }
+}
+
+pub(crate) fn draw(c: &mut Cut, form: &dyn Form, opens: Front) -> (Vec<Piece>, Vec<Seam>, Vec<Span>) {
     let b = form.body();
     let n = c.neck.clone().unwrap_or(NeckLine { kind: Neck::Round, half_width: 70.0, front_drop: 80.0, back_drop: 20.0, edge: 0.0, collar: 0.0 });
+    let split = opens != Front::Whole;
+    if let Some(band) = c.band.as_mut() {
+        let round = form.around(c.y_hem.max(b.y_hip)).max(form.around((c.y_hem + band.deep).max(b.y_hip)));
+        band.girth = band.girth.max(1.03 * round);
+        c.hem = c.hem.max(1.06 * band.girth);
+    }
+    let deep = c.band.map_or(0.0, |x| x.deep);
+    c.y_hem += deep;
     let f = frame(c, form, &n);
-    let apart = needs_waist_seam(c, b.y_waist, b.y_hip);
+    let legs = c.kind.has_legs();
+    let apart = legs || needs_waist_seam(c, b.y_waist, b.y_hip);
     let y_end = if apart { b.y_waist } else { c.y_hem };
     let line = side_line(c, form, f.y0, y_end);
     if !apart {
@@ -203,51 +309,43 @@ pub(crate) fn draw(c: &mut Cut, form: &dyn Form, fit: f64) -> (Vec<Piece>, Vec<S
         c.y_slit = y + f.y0;
     }
     let widths: Vec<(f64, f64)> = line.iter().rev().map(|p| (p[1], p[0])).collect();
+    let long = line[0][1] - line[line.len() - 1][1];
     let sides = Sides { line, slit };
-    let piece = |part: Part| Piece {
-        part,
-        side: 0,
-        outline: bodice(&f, &sides, &n, part.is_back()),
-        level: f.y0,
-        widths: widths.clone(),
-        fan: None,
-        notches: if part.is_back() { vec![("armhole_l", 0.5), ("armhole_r", 0.5), ("neck_r", 1.0)] } else { vec![("neck_r", 1.0)] },
-    };
-    let mut pieces = vec![piece(Part::Front), piece(Part::Back)];
+    let blank = Piece { part: Part::Front, side: 0, outline: Outline::default(), level: f.y0, widths, fan: None, notches: Vec::new(), creases: Vec::new(), pleat: None };
+    let middle = split.then(|| closing(c.kind, n.kind, long));
+    let front_piece = Piece { side: i8::from(split), outline: bodice(&f, &sides, &n, false, middle), notches: vec![("neck_r", 1.0)], ..blank.clone() };
+    let back = Piece { part: Part::Back, outline: bodice(&f, &sides, &n, true, None), notches: vec![("armhole_l", 0.5), ("armhole_r", 0.5), ("neck_r", 1.0)], ..blank };
+    let mut pieces = vec![front_piece, back];
+    if split {
+        let other = Piece { side: -1, outline: pieces[0].outline.clone().flipped(), ..pieces[0].clone() };
+        pieces.push(other);
+    }
     let mut seams = vec![
-        seam("side left", vec![whole(0, "side_r")], vec![whole(1, "side_l")], true),
-        seam("side right", vec![whole(0, "side_l")], vec![whole(1, "side_r")], true),
-        seam("shoulder left", vec![whole(0, "shoulder_r")], vec![whole(1, "shoulder_l")], true),
-        seam("shoulder right", vec![whole(0, "shoulder_l")], vec![whole(1, "shoulder_r")], true),
+        seam("side left", vec![front(split, true, SIDE)], vec![whole(1, "side_l")], true),
+        seam("side right", vec![front(split, false, SIDE)], vec![whole(1, "side_r")], true),
+        seam("shoulder left", vec![front(split, true, SHOULDER)], vec![whole(1, "shoulder_l")], true),
+        seam("shoulder right", vec![front(split, false, SHOULDER)], vec![whole(1, "shoulder_r")], true),
     ];
-    if apart {
-        lower::below_waist(c, form, &mut pieces, &mut seams);
+    if split {
+        seams.push(seam("front closing", vec![whole(0, "front")], vec![whole(2, "front")], true));
+    }
+    if legs {
+        lower::legs_below(c, form, split, &mut pieces, &mut seams);
+    } else if apart {
+        lower::below_waist(c, form, split, &mut pieces, &mut seams);
     }
     if c.sleeve > 0.0 {
-        sleeve::set_in(c, form, fit, &mut pieces, &mut seams);
+        sleeve::set_in(c, form, split, &mut pieces, &mut seams);
     }
-    if n.collar > 0.0 {
-        collar(n.collar, f.neck[1] + f.y0, &mut pieces, &mut seams);
+    if deep > 0.0 {
+        c.y_hem -= deep;
+        lower::hem_band(c, split, &mut pieces, &mut seams);
     }
-    (pieces, seams)
-}
-
-/// A straight stand collar open at the centre back, its middle at the centre front.
-fn collar(height: f64, level: f64, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
-    let at = pieces.len();
-    let edge = |i: usize| pieces[i].outline.length("neck_r");
-    let (front, back) = (edge(0), edge(1));
-    let half = front + back;
-    let outline = Pen::at([-half, 0.0]).line("bottom_r", [-front, 0.0]).line("bottom", [front, 0.0]).line("bottom_l", [half, 0.0]).line("end_l", [half, height]).line("top", [-half, height]).line("end_r", [-half, 0.0]).done();
-    pieces.push(Piece { part: Part::Collar, side: 0, outline, level, widths: vec![(0.0, half), (height, half)], fan: None, notches: vec![("bottom", 0.0), ("bottom", 0.5), ("bottom", 1.0)] });
-    seams.push(seam("collar front", vec![whole(0, "neck_r"), whole(0, "neck_l")], vec![whole(at, "bottom")], false));
-    seams.push(seam("collar back right", vec![whole(1, "neck_r")], vec![whole(at, "bottom_r")], false));
-    seams.push(seam("collar back left", vec![whole(1, "neck_l")], vec![whole(at, "bottom_l")], false));
-    seams.push(seam("collar closure", vec![whole(at, "end_l")], vec![whole(at, "end_r")], false));
+    let rim = collar::sew_on(form, &n, split, f.neck[1] + f.y0, &mut pieces, &mut seams);
+    (pieces, seams, rim)
 }
 
 /// The two halves of an armhole: front piece edge, back piece edge, for the wearer's left.
 pub(crate) fn armholes(pieces: &[Piece]) -> (f64, f64) {
     (pieces[0].outline.length("armhole_r"), pieces[1].outline.length("armhole_l"))
 }
-

@@ -27,10 +27,19 @@ impl Lang {
 pub fn kind_name(k: Kind, l: Lang) -> &'static str {
     match k {
         Kind::Top => l.pick("Top", "Áo"),
+        Kind::Shirt => l.pick("Shirt", "Áo sơ mi"),
+        Kind::BaBa => l.pick("Áo bà ba", "Áo bà ba"),
+        Kind::Hoodie => l.pick("Hoodie", "Áo hoodie"),
+        Kind::Jacket => l.pick("Jacket", "Áo khoác"),
+        Kind::Vest => l.pick("Waistcoat", "Áo gi-lê"),
         Kind::Dress => l.pick("Dress", "Đầm"),
         Kind::AoDai => l.pick("Áo dài", "Áo dài"),
+        Kind::Jumpsuit => l.pick("Jumpsuit", "Jumpsuit"),
         Kind::Skirt => l.pick("Skirt", "Chân váy"),
+        Kind::Pleated => l.pick("Pleated skirt", "Chân váy xếp ly"),
+        Kind::Tiered => l.pick("Tiered skirt", "Chân váy tầng"),
         Kind::Trousers => l.pick("Trousers", "Quần"),
+        Kind::Joggers => l.pick("Joggers", "Quần jogger"),
     }
 }
 
@@ -41,6 +50,9 @@ pub fn neck_name(n: Neck, l: Lang) -> &'static str {
         Neck::Boat => l.pick("boat neck", "cổ thuyền"),
         Neck::Square => l.pick("square neck", "cổ vuông"),
         Neck::Stand => l.pick("stand collar", "cổ đứng"),
+        Neck::Shirt => l.pick("shirt collar", "cổ sơ mi"),
+        Neck::Hood => l.pick("hood", "có mũ"),
+        Neck::Straps => l.pick("thin straps", "hai dây"),
     }
 }
 
@@ -53,8 +65,9 @@ pub fn knob_name(knob: Knob, kind: Kind, l: Lang) -> [&'static str; 3] {
         Knob::SleeveFlare => [l.pick("Cuffs", "Cổ tay áo"), l.pick("narrow", "gọn"), l.pick("flared", "loe")],
         Knob::NeckDepth => [l.pick("Neckline", "Độ sâu cổ"), l.pick("high", "cao"), l.pick("low", "sâu")],
         Knob::Waist => [l.pick("Waist", "Eo"), l.pick("straight", "suông"), l.pick("nipped in", "chiết eo")],
-        Knob::Flare if kind == Kind::Trousers => [l.pick("Legs", "Ống quần"), l.pick("slim", "ôm"), l.pick("wide", "rộng")],
-        Knob::Flare if kind == Kind::Top || kind == Kind::AoDai => [l.pick("Hem", "Gấu áo"), l.pick("straight", "thẳng"), l.pick("flared", "xoè")],
+        Knob::Flare if kind == Kind::Pleated => [l.pick("Pleats", "Nếp ly"), l.pick("narrow", "nhỏ"), l.pick("wide", "to")],
+        Knob::Flare if kind.has_legs() => [l.pick("Legs", "Ống quần"), l.pick("slim", "ôm"), l.pick("wide", "rộng")],
+        Knob::Flare if kind.is_top() || kind == Kind::AoDai => [l.pick("Hem", "Gấu áo"), l.pick("straight", "thẳng"), l.pick("flared", "xoè")],
         Knob::Flare => [l.pick("Skirt", "Độ xoè"), l.pick("straight", "suông"), l.pick("full", "xoè")],
         Knob::Slit => [l.pick("Side slits", "Xẻ tà"), l.pick("none", "không xẻ"), l.pick("high", "xẻ cao")],
     }
@@ -67,11 +80,20 @@ pub fn piece_name(p: &Piece, l: Lang) -> String {
         Part::Back => l.pick("Back", "Thân sau"),
         Part::Sleeve => l.pick("Sleeve", "Tay áo"),
         Part::Collar => l.pick("Collar", "Cổ áo"),
+        Part::ShirtCollar => l.pick("Collar fall", "Lá cổ"),
+        Part::Hood => l.pick("Hood", "Mũ áo"),
+        Part::Cuff => l.pick("Cuff", "Bo tay"),
+        Part::BandFront => l.pick("Hem band front", "Bo gấu trước"),
+        Part::BandBack => l.pick("Hem band back", "Bo gấu sau"),
+        Part::Pocket => l.pick("Pocket", "Túi"),
         Part::SkirtFront => l.pick("Skirt front", "Váy trước"),
         Part::SkirtBack => l.pick("Skirt back", "Váy sau"),
+        Part::TierFront => l.pick("Tier front", "Tầng váy trước"),
+        Part::TierBack => l.pick("Tier back", "Tầng váy sau"),
         Part::Waistband => l.pick("Waistband", "Cạp"),
         Part::LegFront => l.pick("Leg front", "Quần trước"),
         Part::LegBack => l.pick("Leg back", "Quần sau"),
+        Part::LegCuff => l.pick("Ankle cuff", "Bo ống"),
     };
     match p.side {
         0 => name.to_string(),
@@ -105,19 +127,25 @@ pub fn describe(d: &Design, b: &Body, l: Lang) -> String {
     });
     if d.kind.has_bodice() {
         parts.push(neck_name(d.neck, l));
-        parts.push(match d.get(Knob::Sleeve) {
-            s if s < 5.0 => l.pick("no sleeves", "không tay"),
-            s if s < 20.0 => l.pick("cap sleeves", "tay con"),
-            s if s < 50.0 => l.pick("short sleeves", "tay ngắn"),
-            s if s < 82.0 => l.pick("three-quarter sleeves", "tay lỡ"),
-            _ => l.pick("long sleeves", "tay dài"),
-        });
-        if d.get(Knob::Sleeve) >= 50.0 && d.get(Knob::SleeveFlare) >= 55.0 {
+        if d.kind.knobs().contains(&Knob::Sleeve) && d.neck != Neck::Straps {
+            parts.push(match d.get(Knob::Sleeve) {
+                s if s < 5.0 => l.pick("no sleeves", "không tay"),
+                s if s < 20.0 => l.pick("cap sleeves", "tay con"),
+                s if s < 50.0 => l.pick("short sleeves", "tay ngắn"),
+                s if s < 82.0 => l.pick("three-quarter sleeves", "tay lỡ"),
+                _ => l.pick("long sleeves", "tay dài"),
+            });
+        }
+        if c.sleeve > 0.0 && c.cuff.is_none() && d.get(Knob::Sleeve) >= 50.0 && d.get(Knob::SleeveFlare) >= 55.0 {
             parts.push(l.pick("flared cuffs", "tay loe"));
         }
     }
     let flare = d.get(Knob::Flare);
-    if d.kind == Kind::Trousers {
+    if d.kind == Kind::Pleated {
+        parts.push(if flare < 35.0 { l.pick("narrow pleats", "ly nhỏ") } else if flare < 75.0 { l.pick("knife pleats", "ly vừa") } else { l.pick("wide pleats", "ly to") });
+    } else if d.kind == Kind::Joggers {
+        parts.push(l.pick("ribbed cuffs", "bo ống"));
+    } else if d.kind.has_legs() {
         parts.push(if flare < 20.0 {
             l.pick("slim legs", "ống ôm")
         } else if flare < 60.0 {
@@ -125,7 +153,10 @@ pub fn describe(d: &Design, b: &Body, l: Lang) -> String {
         } else {
             l.pick("wide legs", "ống rộng")
         });
-    } else if d.kind != Kind::Top && d.kind != Kind::AoDai {
+        if d.elastic() {
+            parts.push(l.pick("elastic waist", "lưng thun"));
+        }
+    } else if !d.kind.is_top() && d.kind != Kind::AoDai {
         parts.push(if flare < 18.0 {
             l.pick("straight", "dáng suông")
         } else if flare < 60.0 {

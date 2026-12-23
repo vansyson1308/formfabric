@@ -2,6 +2,28 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## Unreleased · fourteen kinds of garment
+
+- `ffb-design/src/design.rs` :: `Kind`, `Neck` · nine kinds and three necks join. A kind is a list of answers (its necks, its knobs, whether it is cut in two in front, ribbed, elastic, worn over other clothes) and `pattern` puts it together from shared parts, so another kind costs a few lines there, its words in `say.rs` and `brief.rs`, and nothing in the print or the drape.
+- `pattern/collar.rs` · a shirt collar is two pieces, a stand and a fall sewn to its top. One piece with a crease along the middle crumpled: the fold has to be longer outside than inside, and a crease cannot be. `Seam::turned` says that the fall lies back over the stand.
+- `pattern/pleats.rs` · a knife pleat hides twice what it shows, and all three layers are sewn into the band. The particle spacing of the piece is the shown width divided evenly, so that every fold line runs along mesh edges.
+- `pattern/lower.rs` :: `tiers` · straight strips gathered into the hem above. `Seam::gathered` marks a seam whose sides differ on purpose, so the length test does not apply; cuffs and bands use it too.
+- `pattern/pockets.rs`, `Pattern::patches` · a pocket is sewn to an inner outline on the front, 1.5 percent smaller than itself so that it stands off a little.
+- `sample_cmds.rs` :: `assemble` · the outline a pocket is sewn to is an inner line of role Fold, flat and with no strength, because only folds and darts become mesh edges: as a plain shape it had no vertices, its seams bound to nothing and the pockets fell off in the drape. `sew/bind.rs` :: `inner_source` ends a closed line at its last segment, so that the seam of that segment closes.
+- `ffb-sim/src/cover.rs`, `sim_cmds/covers.rs` · each point of a piece sewn on top of another one along an inner line knows the triangle under it, and after a frame it is moved back outside by up to 1 mm where it went through. The distance it keeps grows from nothing at the edge to 2 mm. Only the piece on top is moved: moving the front too, or a full distance right up to the seam, blew the pocket up in tests. Thin slits can remain where the edges of two coarse triangles cross. The GPU solver does not know it.
+- `ffb-sim/src/model.rs` :: `Model::lift` · layers 1 to 3 keep 2 mm more from the body for each layer. With contact between layers a pocket that starts on the front blew up (energy 1e7), so self contact stays off for these garments and the order of the layers comes from their distance to the body. The GPU shader does not know the lift.
+- `sim_cmds/seams.rs` :: `seam_folds` · a welded seam with a custom fold bends to its angle; before, only inner lines did.
+- `sim_cmds/seams.rs`, `packet.rs`, `edit3d_cmds/bands.rs` · the document calls a flat fold 180 and the solver 0. The angle was passed on as it was, so a fold set to 180 pulled the cloth shut. It is now taken off by 180 on the way in and put back in the packet.
+- `sample_cmds/fit.rs` :: `build_fall` · cloth is laid down the body at its own length from the shoulder, not stretched to the heights of the body, and `runtime.rs` :: `EASE_FRAMES` starts a garment with welded seams from rest for 15 frames. The wrinkles in garments with sleeves came from three things: a front no longer than the back (`Form::balance` gives the bust its extra length), cloth laid on stretched, and the coarse default mesh.
+- `sample_cmds.rs` :: `PLAIN` · collars, hoods, pockets and pleats keep a finer spacing of their own unless the one asked for is finer still; pleats always keep theirs.
+- `design.rs` :: `may_zip` · where a garment opens in front or is pulled on, `opening` has no effect; `design.preview` says so and the screen hides the choice.
+- `design_cmds.rs` :: `blank` · a design meant for a knit is made in cotton jersey when no cloth is named and there is none to keep.
+- `brief.rs` :: `Reading::missing` · what a garment has no place for (pleats on a dress, a zip in a shirt, a shirt without its pocket) is told as not possible yet instead of being dropped without a word.
+- `design.rs` :: `elastic` · trousers without a zip and joggers share the waist: cut wide enough for the hips and gathered into a band in 3D, a casing with an elastic on paper. Only joggers have ribbed cuffs.
+- `cut.rs` · a dress that buttons down the front is never cut apart at the waist, so its flare is limited to what side seams give: a closed waist seam under buttons could not be put on. An independent review found it.
+- `print/template.rs` :: `allowance` · 55 mm outside the middle of a buttoned front make a stand of 3 cm turned back on itself; cuffs and bands are cut twice as deep and folded; the lower edge of a piece that is joined to another one is a seam. `places` draws the pockets on the front, `folds` the pleats and the edge of the button stand. `over_the_stand` lengthens a collar by 15 mm at each end, because on paper the fronts overlap and in 3D they are sewn edge to edge.
+- Not done: shirts and hoodies keep some folds across the chest and the lower sleeves at the default spacing. Zips, buttons and buttonholes are on paper only.
+
 ## Unreleased · a pattern to sew at home
 
 - `ffb-design/src/print/` :: `kit` · a design as a PDF of A4 pages at true size, after a cover and sewing steps. It draws the same `pattern` the 3D garment is sewn from, so what is on screen is what is cut.

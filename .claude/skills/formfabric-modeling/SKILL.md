@@ -137,7 +137,7 @@ Note: removes or replaces (undoable).
 
 ### design_options
 
-The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.
+The garments that can be designed by choosing (top, shirt, áo bà ba, hoodie, jacket, waistcoat, dress, áo dài, jumpsuit, plain, pleated and tiered skirt, trousers, joggers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.
 
 - `lang`: string (en | vi); default "en"; Language of the labels, reasons and names in the result.
 
@@ -183,17 +183,17 @@ Note: read-only.
 Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. The project remembers the design, so design.preview and design.read can go on from it.
 
 - `body`: integer; range 1 to inf; Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.
-- `cloth`: string (cotton_poplin_shirting | cotton_twill | denim_heavy_finished | linen | wool_suiting_worsted | wool_coating | silk_charmeuse_crepe | chiffon_georgette | polyester_taffeta | cotton_jersey_knit | rib_knit | fleece | spandex_stretch_jersey | leather_garment | canvas_cotton); Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton.
+- `cloth`: string (cotton_poplin_shirting | cotton_twill | denim_heavy_finished | linen | wool_suiting_worsted | wool_coating | silk_charmeuse_crepe | chiffon_georgette | polyester_taffeta | cotton_jersey_knit | rib_knit | fleece | spandex_stretch_jersey | leather_garment | canvas_cotton); Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton, knitted for a design that stretches.
 - `colour`: string; Cloth colour as #rrggbb.
 - `design`: object; The design to make. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.; fields fit, flare, kind, length, neck, neck_depth, opening, sleeve, sleeve_flare, slit, stretch, waist
 - `lang`: string (en | vi); default "en"; Language of the labels, reasons and names in the result.
-- `particle_distance`: number; range 4 to 40; Simulation particle spacing of every panel in millimetres; default 22.
+- `particle_distance`: number; range 4 to 40; Simulation particle spacing in millimetres; default 22. Collars, hoods, pockets and pleats keep a finer one of their own when it is larger.
 
 Note: removes or replaces (undoable).
 
 ### design_print
 
-Write a PDF to sew a design at home: a cover with finished sizes, what to buy and a 5 cm square to check the scale, a map of the pages, sewing steps in order for a beginner, and the pattern at true size on A4 pages to tape together, with seam and hem allowances, notches, grain lines, and where a zip or a slit ends. Drafted for the body in the project, or for a person's own measures. Returns the number of pages, what was changed so that the garment can be worn with these measures, and how much cloth to buy for the usual widths. The file is replaced atomically.
+Write a PDF to sew a design at home: a cover with finished sizes, what to buy and a 5 cm square to check the scale, a map of the pages, sewing steps in order for a beginner, and the pattern at true size on A4 pages to tape together, with seam and hem allowances, notches, grain lines, pleats to fold, the places of pockets, and where a zip or a slit ends. Drafted for the body in the project, or for a person's own measures. Returns the number of pages, what was changed so that the garment can be worn with these measures, and how much cloth to buy for the usual widths. The file is replaced atomically.
 
 - `body`: integer; range 1 to inf; Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.
 - `design`: object; The design to print. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.; fields fit, flare, kind, length, neck, neck_depth, opening, sleeve, sleeve_flare, slit, stretch, waist

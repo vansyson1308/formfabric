@@ -16,10 +16,10 @@ mod spell;
 
 pub use body::Body;
 pub use brief::{read, Mark, Reading, Wish, COLOURS};
-pub use cut::{cut, length_for, Cut, NeckLine};
-pub use design::{Design, Kind, Knob, Neck, KNOBS};
+pub use cut::{cut, length_for, Band, Cut, NeckLine};
+pub use design::{Design, Front, Kind, Knob, Neck, KNOBS};
 pub use ideas::ideas;
-pub use pattern::{pattern, Edge, Form, Node, Outline, Part, Pattern, Piece, Seam, Span};
+pub use pattern::{pattern, Crease, Edge, Form, Node, Outline, Part, Patch, Pattern, Piece, Seam, Span};
 pub use print::{kit, Kit};
 pub use rules::{check, repair, Change, Code, Finding, Level};
 pub use say::{describe, explain_change, explain_finding, kind_name, knob_name, neck_name, piece_name, Lang};

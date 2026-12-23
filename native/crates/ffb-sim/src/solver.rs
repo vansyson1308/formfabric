@@ -149,7 +149,7 @@ unsafe fn local_solve(c: &Ctx, tst: &Cells<TriState>, hst: &Cells<(f64, f64)>, x
         }
     }
     if !c.colliders.is_empty() && !c.far[i] {
-        if let Some(ct) = deepest(c.colliders, xi, c.offset) {
+        if let Some(ct) = deepest(c.colliders, xi, c.offset + c.model.lift(i)) {
             let cf = contact_force(ct, m * ih2, pair_friction(c.mu, c.model.friction[i]), xi - c.xn[i]);
             acc.g += cf.grad;
             acc.add_mat(cf.hess);
@@ -289,6 +289,7 @@ impl Solver {
         let mut moved = Vec::with_capacity(self.x.len());
         let mut count = 0;
         for (i, x) in self.x.iter().enumerate() {
+            let offset = offset + self.model.lift(i);
             let (mut p, hit) = resolve(&self.colliders, *x, offset);
             let mut deep = false;
             if hit.is_none() && !self.pinned[i] {
@@ -454,7 +455,7 @@ impl Solver {
             if self.pinned[i] {
                 continue;
             }
-            self.x[i] = resolve(&self.colliders, self.x[i], offset).0;
+            self.x[i] = resolve(&self.colliders, self.x[i], offset + self.model.lift(i)).0;
         }
     }
 
@@ -470,12 +471,13 @@ impl Solver {
         pre.resize(if self.colliders.is_empty() { 0 } else { n }, DVec3::ZERO);
         if !self.colliders.is_empty() {
             let (xc, cc, pc) = (Cells::new(&mut self.x), Cells::new(&mut self.contact), Cells::new(&mut pre));
-            let (xn, pinned, colliders) = (&self.xn, &self.pinned, &self.colliders);
+            let (xn, pinned, colliders, model) = (&self.xn, &self.pinned, &self.colliders, &self.model);
             let truncated = self.params.method == crate::Method::Neural;
             for_range(n, 32, |i| {
                 if pinned[i] {
                     return;
                 }
+                let offset = offset + model.lift(i);
                 let xi = unsafe { xc.get_mut(i) };
                 if !truncated && (*xi - xn[i]).length_squared() > DIVE_MM * DIVE_MM {
                     let zone = (APPROACH_ZONE * offset).max(20.0);
@@ -534,6 +536,7 @@ impl Solver {
     }
 
     pub(crate) fn finish_frame(&mut self) {
+        self.cover_frame();
         self.untangle_frame();
         self.hold_seams();
         for p in self.pins.iter_mut() {

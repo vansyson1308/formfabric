@@ -4,6 +4,7 @@ mod apply;
 mod assemble;
 mod build;
 mod conform;
+mod covers;
 mod drape;
 mod drapetest;
 mod gather;

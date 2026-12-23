@@ -115,7 +115,7 @@ fn read_text(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let wanted = r.apply(&base, &body);
     let mut out = give::preview(&wanted, &body, None, l);
     out["heard"] = json!(r.heard);
-    out["later"] = json!(r.later);
+    out["later"] = json!(r.missing(&wanted));
     out["unheard"] = json!(r.unheard);
     out["colour"] = json!(r.colour);
     out["cloth"] = json!(r.cloth);
@@ -179,9 +179,9 @@ fn make_schema() -> Value {
         "properties": {
             "design": take::design_schema("The design to make. Defaults to the design the project was made from, or a plain one."),
             "body": take::body_schema(),
-            "cloth": {"type": "string", "enum": presets::all().iter().map(|p| p.id).collect::<Vec<_>>(), "description": "Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton."},
+            "cloth": {"type": "string", "enum": presets::all().iter().map(|p| p.id).collect::<Vec<_>>(), "description": "Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton, knitted for a design that stretches."},
             "colour": {"type": "string", "description": "Cloth colour as #rrggbb."},
-            "particle_distance": {"type": "number", "minimum": 4, "maximum": 40, "description": "Simulation particle spacing of every panel in millimetres; default 22."},
+            "particle_distance": {"type": "number", "minimum": 4, "maximum": 40, "description": "Simulation particle spacing in millimetres; default 22. Collars, hoods, pockets and pleats keep a finer one of their own when it is larger."},
             "lang": take::lang_schema()
         },
         "required": [],
@@ -196,6 +196,9 @@ fn body_for(s: &mut Session, a: &Value) -> Result<usize, CommandError> {
     take::body(s, a)?.ok_or_else(no_skeleton)
 }
 
+/// How far a design stretches when it is meant for a knit.
+const KNIT: f64 = 0.1;
+
 fn dye(f: &mut ffb_fabric::Fabric, colour: [f32; 4]) {
     f.look.front.color = colour;
     if let Some(back) = &mut f.look.back {
@@ -203,8 +206,9 @@ fn dye(f: &mut ffb_fabric::Fabric, colour: [f32; 4]) {
     }
 }
 
-/// A garment with nothing cut yet, in the cloth asked for, or in the cloth of the design it replaces.
-fn blank(s: &Session, a: &Value) -> Result<ffb_pattern::Garment, CommandError> {
+/// A garment with nothing cut yet, in the cloth asked for, in the cloth of the design it replaces, or else in cotton,
+/// knitted when the design counts on it to stretch.
+fn blank(s: &Session, a: &Value, stretch: f64) -> Result<ffb_pattern::Garment, CommandError> {
     let old = &s.garment;
     let mut g = crate::fabric_cmds::new_garment();
     g.units = old.units;
@@ -217,7 +221,8 @@ fn blank(s: &Session, a: &Value) -> Result<ffb_pattern::Garment, CommandError> {
         g.active_colorway = old.active_colorway;
     }
     let at = g.fabrics.iter().position(|f| Some(f.id) == g.default_fabric).unwrap_or(0);
-    if let Some(id) = a.get("cloth").and_then(Value::as_str) {
+    let knit = (old.design.is_none() && stretch >= KNIT).then_some("cotton_jersey_knit");
+    if let Some(id) = a.get("cloth").and_then(Value::as_str).or(knit) {
         let all = presets::all();
         let preset = all.iter().find(|p| p.id == id).ok_or_else(|| bad(format!("no fabric preset named {id}")))?;
         let colour = g.fabrics[at].look.front.color;
@@ -245,7 +250,7 @@ fn make(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     if spacing.is_some_and(|x| !(4.0..=40.0).contains(&x)) {
         return Err(bad("particle_distance must be a number from 4 to 40"));
     }
-    let blank = blank(s, a)?;
+    let blank = blank(s, a, wanted.stretch)?;
     crate::anim_cmds::reserve_all(s)?;
     let own = !s.history.grouping();
     if own {
@@ -356,7 +361,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "design_options",
             group: Group::Pattern,
             label: "Design Choices",
-            description: "The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.",
+            description: "The garments that can be designed by choosing (top, shirt, áo bà ba, hoodie, jacket, waistcoat, dress, áo dài, jumpsuit, plain, pleated and tiered skirt, trousers, joggers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.",
             keys: &[],
             hints: READ,
             schema: options_schema,
@@ -411,7 +416,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "design_print",
             group: Group::Export,
             label: "Print a Design to Sew",
-            description: "Write a PDF to sew a design at home: a cover with finished sizes, what to buy and a 5 cm square to check the scale, a map of the pages, sewing steps in order for a beginner, and the pattern at true size on A4 pages to tape together, with seam and hem allowances, notches, grain lines, and where a zip or a slit ends. Drafted for the body in the project, or for a person's own measures. Returns the number of pages, what was changed so that the garment can be worn with these measures, and how much cloth to buy for the usual widths. The file is replaced atomically.",
+            description: "Write a PDF to sew a design at home: a cover with finished sizes, what to buy and a 5 cm square to check the scale, a map of the pages, sewing steps in order for a beginner, and the pattern at true size on A4 pages to tape together, with seam and hem allowances, notches, grain lines, pleats to fold, the places of pockets, and where a zip or a slit ends. Drafted for the body in the project, or for a person's own measures. Returns the number of pages, what was changed so that the garment can be worn with these measures, and how much cloth to buy for the usual widths. The file is replaced atomically.",
             keys: &[],
             hints: FILE_OUT,
             schema: print_schema,

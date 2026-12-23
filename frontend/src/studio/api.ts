@@ -26,6 +26,8 @@ export interface Preview {
   changes: Array<{ because: string; text: string; knob?: string }>;
   findings: Array<{ code: string; stop: boolean; text: string }>;
   height: number;
+  /** Whether a zip in the back is a choice for this garment. */
+  may_zip: boolean;
   sketch: Stroke[];
 }
 

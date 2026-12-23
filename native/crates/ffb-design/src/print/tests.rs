@@ -1,17 +1,19 @@
 use super::*;
 use crate::ideas::Dice;
-use crate::{repair, Body, Kind, Knob, Neck, KNOBS};
+use crate::{repair, Body, Kind, Knob, KNOBS};
 
 fn worn(count: usize) -> impl Iterator<Item = (Design, Body)> {
     let mut dice = Dice::new(5);
     let bodies = [Body::default(), Body::from_tape(1480.0, 780.0, 620.0, 840.0, 310.0), Body::from_tape(1600.0, 1180.0, 1080.0, 1220.0, 400.0)];
     (0..count).map(move |i| {
         let b = bodies[i % bodies.len()].clone();
-        let mut d = Design::new(Kind::ALL[i / 3 % 5]);
+        let mut d = Design::new(Kind::ALL[i / 3 % Kind::ALL.len()]);
         for k in KNOBS {
             d.set(k, 100.0 * dice.unit());
         }
-        d.neck = Neck::ALL[(dice.unit() * 5.0) as usize % 5];
+        if let Some(n) = d.kind.necks().get((dice.unit() * d.kind.necks().len() as f64) as usize) {
+            d.neck = *n;
+        }
         d.stretch = if dice.unit() < 0.3 { 0.25 } else { 0.0 };
         (repair(&d, &b, None).0, b)
     })
@@ -19,7 +21,7 @@ fn worn(count: usize) -> impl Iterator<Item = (Design, Body)> {
 
 fn papers(d: &Design, b: &Body) -> Vec<Template> {
     let p = pattern(d, b);
-    let whole = Whole { design: d, waist: b.y_waist, hip: b.y_hip, skirt: p.pieces.iter().any(|q| q.part == Part::SkirtFront) };
+    let whole = Whole { design: d, pattern: &p, waist: b.y_waist, hip: b.y_hip };
     p.pieces.iter().filter_map(|q| template(q, &whole, Lang::Vi)).collect()
 }
 
@@ -73,8 +75,10 @@ fn the_paper_sews_to_the_same_girth_as_the_pattern() {
     let b = Body::default();
     for kind in Kind::ALL {
         let d = repair(&Design::new(kind), &b, None).0;
-        for (p, t) in pattern(&d, &b).pieces.iter().filter(|p| p.side >= 0).zip(papers(&d, &b)) {
-            let whole = area(&p.outline.line());
+        for (p, t) in pattern(&d, &b).pieces.iter().filter(|p| p.side >= 0 && !(kind == Kind::Joggers && p.part == Part::Waistband)).zip(papers(&d, &b)) {
+            // The ends of a collar over a button stand reach 15 mm further than the middle line.
+            let more = if p.part == Part::Collar && d.front() == Front::Buttons { 30.0 * p.widths[1].0 } else { 0.0 };
+            let whole = area(&p.outline.line()) + more;
             let share = if p.side == 0 { 0.5 } else { 1.0 };
             assert!((area(&t.sew) / (share * whole) - 1.0).abs() < 0.002, "{}", t.name);
         }
@@ -204,7 +208,7 @@ fn the_zip_covers_the_opening_on_the_paper_and_stops_at_the_hips() {
         let d = repair(&Design::new(kind), &b, None).0;
         let all = papers(&d, &b);
         let p = pattern(&d, &b);
-        let m = make(&d, &p.cut, Vec::new(), &all);
+        let m = make(&d, &p, &all);
         let back = all.iter().find(|t| t.stops.iter().any(|s| s.1)).expect("a dot");
         let dot = back.stops.iter().find(|s| s.1).expect("a dot").0;
         let top = back.sew.iter().filter(|p| p[0].abs() < 1e-6).map(|p| p[1]).fold(f64::MIN, f64::max);
@@ -234,7 +238,7 @@ fn a_waist_for_elastic_folds_down_onto_cloth_as_wide_as_itself() {
 
 fn said(d: &Design, b: &Body, l: Lang) -> (Vec<String>, String) {
     let p = pattern(d, b);
-    let m = make(d, &p.cut, p.pieces.iter().map(|q| q.part).collect(), &papers(d, b));
+    let m = make(d, &p, &papers(d, b));
     (words::steps(&m, l), words::notions(&m, l).join("; "))
 }
 
@@ -248,13 +252,22 @@ fn the_steps_name_what_is_there_and_nothing_else() {
         let has = |part: Part| all.iter().any(|t| t.part == part);
         assert_eq!(text.contains("where the slit starts"), dot(false), "{d:?}");
         assert_eq!(text.contains("Fold the slit edges"), dot(false), "{d:?}");
-        assert_eq!(text.contains("dot down") || text.contains("above the dot"), dot(true), "{d:?}");
-        assert_eq!(buy.to_lowercase().contains("zip"), d.opening, "{d:?}");
+        assert_eq!(text.contains("dot down") || text.contains("above the dot") || text.contains("neck down to the dot"), dot(true), "{d:?}");
+        let front = d.front();
+        let zipped = if front == Front::Whole { d.opening && d.kind != Kind::Joggers } else { front == Front::Zip };
+        assert_eq!(buy.to_lowercase().contains("zip"), zipped, "{d:?}");
+        assert_eq!(text.contains("buttonholes"), buy.contains("buttons"), "{d:?}: {buy}");
+        assert_eq!(text.contains("Iron the pleats"), d.kind == Kind::Pleated, "{d:?}");
+        assert_eq!(text.contains("hood"), has(Part::Hood), "{d:?}");
+        assert_eq!(text.contains("pocket"), has(Part::Pocket), "{d:?}");
+        assert_eq!(buy.contains("Rib knit"), has(Part::BandBack) || has(Part::LegCuff), "{d:?}");
         assert_eq!(text.contains("sleeves in"), has(Part::Sleeve), "{d:?}");
         assert_eq!(text.contains("collar"), has(Part::Collar), "{d:?}");
         assert_eq!(text.contains("waistband"), has(Part::Waistband), "{d:?}");
-        assert_eq!(text.contains("Bind the neck"), d.kind.has_bodice() && !has(Part::Collar), "{d:?}");
-        assert_eq!(text.contains("elastic"), has(Part::LegFront) && !d.opening, "{d:?}");
+        assert_eq!(text.contains("Bind the neck"), d.kind.has_bodice() && !has(Part::Collar) && !has(Part::Hood), "{d:?}");
+        assert_eq!(text.contains("elastic"), d.elastic(), "{d:?}");
+        assert_eq!(text.contains("dot at the back"), d.kind.has_legs() && dot(true), "{d:?}");
+        assert!(!text.contains("the same way") || text.contains("Bind the neck"), "{d:?}");
         assert_eq!(buy.contains("interfacing"), text.contains("interfacing"), "{d:?}");
         assert_eq!(buy.contains("hook"), text.contains("hook"), "{d:?}: {buy}");
     }
@@ -271,6 +284,16 @@ fn the_steps_come_in_an_order_that_can_be_sewn() {
     order(&Design::new(Kind::AoDai), &["Wash", "Cut along", "shoulders", "sleeves in", "Sew each side", "Sew the zip in", "collar pieces together", "Add the hook", "Fold the slit", "turn the hem up 2.5 cm"]);
     order(&Design::new(Kind::Dress).with(Knob::Flare, 90.0).with(Knob::Slit, 60.0), &["Bind the neck", "Bind the armholes", "Sew the side seams.", "skirt from the waist down to the dot", "Join the skirt", "Sew the zip in", "turn the hem up 1.5 cm"]);
     order(&Design::new(Kind::Skirt), &["Sew the zip in", "side seams", "waistband piece", "Add the hook", "turn the hem"]);
+    let mut shirt = Design::new(Kind::Shirt);
+    order(&shirt, &["Turn the top of each pocket", "along both front edges", "shoulders", "sleeves in", "mark 8 cm above", "from the mark through", "Hem the opening", "piece of the collar fall", "between the two layers of the stand", "to the neck", "buttonholes", "turn the hem"]);
+    shirt.neck = crate::Neck::Stand;
+    order(&shirt, &["onto one collar piece", "edges of the button stands"]);
+    order(&Design::new(Kind::Hoodie), &["slanted edges", "shoulders", "sleeves in", "from the cuff", "into a ring", "hem bands", "over the head", "hood to the neck"]);
+    order(&Design::new(Kind::Jacket), &["shoulders", "hem bands", "onto one collar piece", "middle lines of the fronts", "comes apart"]);
+    order(&Design::new(Kind::Jumpsuit), &["side seams", "inner leg", "dot at the back", "Join the legs", "neck down to the dot"]);
+    order(&Design::new(Kind::Pleated), &["and sew it now", "Iron the pleats", "Sew the zip in", "side seams", "waistband piece"]);
+    order(&Design::new(Kind::Tiered), &["Sew the zip in", "side seams", "lower tier", "waistband piece", "turn the hem"]);
+    order(&Design::new(Kind::Joggers), &["inner leg", "crotch seam", "elastic through", "ankle cuff"]);
     order(&Design::new(Kind::Trousers), &["inner leg", "crotch seam", "zip in above the dot", "ribbon", "turn the hem up 3.5 cm"]);
 }
 
@@ -340,4 +363,44 @@ fn a_back_that_opens_is_cut_as_two_halves_and_one_that_does_not_on_the_fold() {
     open.opening = false;
     let back = papers(&open, &b).into_iter().find(|t| t.part == Part::SkirtBack).expect("a back");
     assert_eq!((back.fold.is_some(), back.stops.len()), (true, 0));
+}
+
+#[test]
+fn a_cuff_with_a_button_is_cut_long_enough_to_overlap() {
+    let b = Body::default();
+    let wide = |kind: Kind| {
+        let t = papers(&Design::new(kind), &b).into_iter().find(|t| t.part == Part::Cuff).expect("a cuff");
+        let across = |line: &[P]| bounds(line).1[0] - bounds(line).0[0];
+        across(&t.cut) - across(&t.sew)
+    };
+    assert_eq!((wide(Kind::Shirt).round(), wide(Kind::Hoodie).round()), (40.0, 20.0));
+}
+
+#[test]
+fn a_pleat_folds_into_three_layers_as_wide_as_what_shows() {
+    let b = Body::default();
+    for t in papers(&Design::new(Kind::Pleated), &b).iter().filter(|t| t.part != Part::Waistband) {
+        let xs: Vec<(f64, bool)> = t.creases.iter().map(|(l, inward)| (l[0][0], *inward)).collect();
+        assert!(xs.len() >= 4 && xs.iter().filter(|x| x.1).count() * 2 == xs.len());
+        let mut sorted = xs;
+        sorted.sort_by(|p, q| p.0.total_cmp(&q.0));
+        let shown = sorted[1].0 - sorted[0].0;
+        for w in sorted.windows(2) {
+            assert_ne!(w[0].1, w[1].1);
+            let gap = (w[1].0 - w[0].0) / shown;
+            assert!((gap - 1.0).abs() < 0.01 || (gap - 2.0).abs() < 0.01, "{gap}");
+        }
+    }
+}
+
+#[test]
+fn a_front_that_buttons_opens_down_to_the_hem() {
+    let b = Body::default();
+    for flare in [0.0, 50.0, 100.0] {
+        let mut d = Design::new(Kind::Dress).with(Knob::Flare, flare);
+        d.neck = crate::Neck::Shirt;
+        let d = repair(&d, &b, None).0;
+        assert!(!papers(&d, &b).iter().any(|t| t.part == Part::SkirtFront), "{d:?}");
+        assert!(d.may_zip() || said(&d, &b, Lang::En).0.iter().any(|s| s.contains("buttonholes")));
+    }
 }
