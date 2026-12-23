@@ -24,6 +24,7 @@ ffb-anim = { path = "crates/ffb-anim" }
 ffb-remesh = { path = "crates/ffb-remesh" }
 ffb-neural = { path = "crates/ffb-neural", default-features = false }
 ffb-shape = { path = "crates/ffb-shape" }
+ffb-design = { path = "crates/ffb-design" }
 frg-core = { path = "../vendor/form3d-0.17.2/crates/frg-core" }
 frg-anim = { path = "../vendor/form3d-0.17.2/crates/frg-anim" }
 frg-basemesh = { path = "../vendor/form3d-0.17.2/crates/frg-basemesh" }

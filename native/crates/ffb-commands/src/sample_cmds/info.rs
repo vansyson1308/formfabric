@@ -57,6 +57,8 @@ pub struct Arm {
     pub profile: Vec<f64>,
     pub down: V,
     pub front: V,
+    /// Direction from the elbow to the wrist.
+    pub fore: V,
 }
 
 impl Arm {
@@ -67,6 +69,19 @@ impl Arm {
     pub fn circle(&self, g: f64, radius: f64, axial: f64) -> V {
         let th = std::f64::consts::TAU * g;
         add(add(self.shoulder, mul(self.axis, axial)), add(mul(self.down, radius * th.cos()), mul(self.front, radius * th.sin())))
+    }
+
+    /// A ring of a radius round the arm, `along` the way from the shoulder over the elbow and on past the wrist.
+    pub fn ring(&self, g: f64, radius: f64, along: f64) -> V {
+        const BEND: f64 = 60.0;
+        let past = along - self.length;
+        let centre = if past <= 0.0 { add(self.shoulder, mul(self.axis, along)) } else { add(add(self.shoulder, mul(self.axis, self.length)), mul(self.fore, past)) };
+        let turned = ((past + BEND) / (2.0 * BEND)).clamp(0.0, 1.0);
+        let axis = unit(lerp(self.axis, self.fore, turned));
+        let down = unit(sub(self.down, mul(axis, dot(self.down, axis))));
+        let front = unit(sub(sub(self.front, mul(axis, dot(self.front, axis))), mul(down, dot(self.front, down))));
+        let th = std::f64::consts::TAU * g;
+        add(centre, add(mul(down, radius * th.cos()), mul(front, radius * th.sin())))
     }
 
     pub fn radius(&self, t: f64) -> f64 {
@@ -222,6 +237,7 @@ impl Info {
             let shoulder = v64(frames.pos[c.shoulder]);
             let elbow = v64(frames.pos[c.elbow]);
             let axis = unit(sub(elbow, shoulder));
+            let fore = unit(sub(v64(frames.pos[c.wrist]), elbow));
             let length = len(sub(elbow, shoulder));
             let down = unit(sub([0.0, -1.0, 0.0], mul(axis, dot([0.0, -1.0, 0.0], axis))));
             let front = unit(cross(axis, down));
@@ -277,7 +293,7 @@ impl Info {
                 .collect();
             let fz = unit(sub([0.0, 0.0, 1.0], mul(axis, axis[2])));
             let fz = unit(sub(fz, mul(down, dot(fz, down))));
-            arms.push(Arm { sign, shoulder, axis, length, profile: smooth, down, front: fz });
+            arms.push(Arm { sign, shoulder, axis, length, profile: smooth, down, front: fz, fore });
         }
         let y_cut = y_neck + 20.0;
         let y_lo = f64::from(lm.crotch) - 40.0;

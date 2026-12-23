@@ -1,7 +1,7 @@
-mod draft;
+pub(crate) mod draft;
 mod fit;
 mod info;
-mod legs;
+pub(crate) mod legs;
 
 use ffb_pattern::Place3D;
 use serde_json::{json, Value};
@@ -46,7 +46,7 @@ fn bad(message: impl Into<String>) -> CommandError {
     CommandError::new("bad_args", message)
 }
 
-fn no_skeleton() -> CommandError {
+pub(crate) fn no_skeleton() -> CommandError {
     CommandError::new("invalid_geometry", "this body has no skeleton with arms and a neck, so a sample cannot be drafted on it")
 }
 
@@ -108,6 +108,66 @@ fn span_values(ids: &[u32], d: &Draft, refs: &[SpanRef]) -> Vec<Value> {
     out
 }
 
+pub(crate) struct Sewn {
+    pub panels: Vec<Value>,
+    pub seams: Vec<Value>,
+    pub cuffs: Vec<Value>,
+}
+
+/// Draws the panels of a draft into the garment, each moved by its place on the pattern table, notches and sews them,
+/// and places them round the body.
+pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Option<f64>, table: &[[f64; 2]]) -> Result<Sewn, CommandError> {
+    let mut ids: Vec<u32> = Vec::new();
+    let mut origins: Vec<[f64; 2]> = Vec::new();
+    for (pi, p) in draft.panels.iter().enumerate() {
+        let by = table.get(pi).copied().unwrap_or_default();
+        let r = dispatch(s, "pattern.draw_panel", &json!({"points": p.json_points(by), "name": p.name, "particle_distance": spacing.unwrap_or(p.pd)}))?;
+        ids.push(r["id"].as_u64().unwrap_or(0) as u32);
+        let pos = r["position"].as_array().map(|v| [v[0].as_f64().unwrap_or(0.0), v[1].as_f64().unwrap_or(0.0)]).unwrap_or([0.0; 2]);
+        origins.push([pos[0] - by[0], pos[1] - by[1]]);
+    }
+    for (pi, p) in draft.panels.iter().enumerate() {
+        for (run, t) in &p.notches {
+            if let Some((first, count)) = p.run(run) {
+                let at = t.clamp(0.0, 1.0) * count as f64;
+                let step = (at.floor() as usize).min(count - 1);
+                let (seg, tt) = (first + step, at - step as f64);
+                dispatch(s, "pattern.notch_add", &json!({"panel": ids[pi], "segment": seg, "t": tt}))?;
+            }
+        }
+    }
+    let mut seams = Vec::new();
+    for sd in &draft.seams {
+        let (sa, sb) = (span_values(&ids, draft, &sd.a), span_values(&ids, draft, &sd.b));
+        let r = dispatch(s, "sew.multi", &json!({"a": sa, "b": sb, "reversed": true}))?;
+        seams.push(json!({"name": sd.name, "id": r["id"], "mismatch": r["mismatch"]}));
+    }
+    let fitter = fit::Fitter::new(info, draft);
+    let before = s.garment.clone();
+    let mut counts = Vec::new();
+    for (pi, id) in ids.iter().enumerate() {
+        let index = s.garment.index_of(*id).ok_or_else(|| CommandError::new("not_found", format!("panel {id} vanished")))?;
+        let panel = s.garment.panels[index].clone();
+        let built = s.mesh.ensure(&panel, false).built.map_err(|e| CommandError::new("invalid_geometry", format!("panel {id} cannot be meshed: {e}")))?;
+        let o = origins[pi];
+        let pose: Vec<[f32; 3]> = built
+            .mesh
+            .positions
+            .iter()
+            .map(|p| {
+                let v = fitter.point(pi, [p[0] + o[0], p[1] + o[1]]);
+                [v[0] as f32, v[1] as f32, v[2] as f32]
+            })
+            .collect();
+        counts.push(json!({"id": id, "name": panel.name, "vertices": pose.len()}));
+        s.garment.panels[index].place3d = Some(Place3D { origin: [0.0; 3], rotation: [0.0, 0.0, 0.0, 1.0], bend: 0.0, pose: Some(pose) });
+    }
+    let after = s.garment.clone();
+    s.record(Edit::Garment { label: "Place Sample".into(), before: Box::new(before), after: Box::new(after) });
+    let cuffs: Vec<Value> = (0..draft.panels.len()).filter_map(|pi| fitter.cuff_axial(pi)).map(|c| json!(c)).collect();
+    Ok(Sewn { panels: counts, seams, cuffs })
+}
+
 fn load(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let name = a.get("name").and_then(Value::as_str).ok_or_else(|| bad("name is required"))?;
     if !NAMES.iter().any(|n| n.0 == name) {
@@ -130,55 +190,10 @@ fn load(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         None | Some(Value::Null) => None,
         Some(v) => Some(v.as_f64().filter(|x| (4.0..=40.0).contains(x)).ok_or_else(|| bad("particle_distance must be a number from 4 to 40"))?),
     };
-    let mut ids: Vec<u32> = Vec::new();
-    let mut origins: Vec<[f64; 2]> = Vec::new();
-    for p in &draft.panels {
-        let r = dispatch(s, "pattern.draw_panel", &json!({"points": p.json_points(), "name": p.name, "particle_distance": spacing.unwrap_or(p.pd)}))?;
-        ids.push(r["id"].as_u64().unwrap_or(0) as u32);
-        let pos = r["position"].as_array().map(|v| [v[0].as_f64().unwrap_or(0.0), v[1].as_f64().unwrap_or(0.0)]).unwrap_or([0.0; 2]);
-        origins.push(pos);
-    }
-    for (pi, p) in draft.panels.iter().enumerate() {
-        for (run, t) in &p.notches {
-            if let Some((first, count)) = p.run(run) {
-                let seg = if *t >= 1.0 { first + count - 1 } else { first };
-                let tt = if *t >= 1.0 { 1.0 } else { *t };
-                dispatch(s, "pattern.notch_add", &json!({"panel": ids[pi], "segment": seg, "t": tt}))?;
-            }
-        }
-    }
-    let mut seams = Vec::new();
-    for sd in &draft.seams {
-        let (sa, sb) = (span_values(&ids, &draft, &sd.a), span_values(&ids, &draft, &sd.b));
-        let r = dispatch(s, "sew.multi", &json!({"a": sa, "b": sb, "reversed": true}))?;
-        seams.push(json!({"name": sd.name, "id": r["id"], "mismatch": r["mismatch"]}));
-    }
-    let fitter = fit::Fitter::new(&info, &draft);
-    let before = s.garment.clone();
-    let mut counts = Vec::new();
-    for (pi, id) in ids.iter().enumerate() {
-        let index = s.garment.index_of(*id).ok_or_else(|| CommandError::new("not_found", format!("panel {id} vanished")))?;
-        let panel = s.garment.panels[index].clone();
-        let built = s.mesh.ensure(&panel, false).built.map_err(|e| CommandError::new("invalid_geometry", format!("panel {id} cannot be meshed: {e}")))?;
-        let o = origins[pi];
-        let pose: Vec<[f32; 3]> = built
-            .mesh
-            .positions
-            .iter()
-            .map(|p| {
-                let v = fitter.point(pi, [p[0] + o[0], p[1] + o[1]]);
-                [v[0] as f32, v[1] as f32, v[2] as f32]
-            })
-            .collect();
-        counts.push(json!({"id": id, "name": panel.name, "vertices": pose.len()}));
-        s.garment.panels[index].place3d = Some(Place3D { origin: [0.0; 3], rotation: [0.0, 0.0, 0.0, 1.0], bend: 0.0, pose: Some(pose) });
-    }
-    let after = s.garment.clone();
-    s.record(Edit::Garment { label: "Place Sample".into(), before: Box::new(before), after: Box::new(after) });
+    let sewn = assemble(s, &info, &draft, spacing, &[])?;
     s.history = Default::default();
-    let cuffs: Vec<Value> = (0..draft.panels.len()).filter_map(|pi| fitter.cuff_axial(pi)).map(|c| json!(c)).collect();
     let marks = json!({"body": info.name, "floor": info.y_floor, "crotch": info.y_crotch, "chest": info.y_chest, "waist": info.y_waist, "hip": info.y_hip, "armpit": info.y_armpit, "neck": info.y_neck, "knee": info.y_knee, "shoulder_top": info.y_sp});
-    Ok(json!({"history_cleared": true, "sample": name, "title": draft.title, "body": s.bodies[bi].id, "body_name": s.bodies[bi].name, "panels": counts, "seams": seams, "draft": draft.report, "landmarks": marks, "cuff_axial": cuffs}))
+    Ok(json!({"history_cleared": true, "sample": name, "title": draft.title, "body": s.bodies[bi].id, "body_name": s.bodies[bi].name, "panels": sewn.panels, "seams": sewn.seams, "draft": draft.report, "landmarks": marks, "cuff_axial": sewn.cuffs}))
 }
 
 pub(crate) fn commands() -> Vec<Command> {

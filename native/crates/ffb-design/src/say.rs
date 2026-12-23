@@ -1,5 +1,5 @@
 use crate::cut::cut;
-use crate::{Body, Change, Code, Design, Finding, Kind, Knob, Neck};
+use crate::{Body, Change, Code, Design, Finding, Kind, Knob, Neck, Part, Piece};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
@@ -24,7 +24,7 @@ impl Lang {
     }
 }
 
-fn kind_name(k: Kind, l: Lang) -> &'static str {
+pub fn kind_name(k: Kind, l: Lang) -> &'static str {
     match k {
         Kind::Top => l.pick("Top", "Áo"),
         Kind::Dress => l.pick("Dress", "Đầm"),
@@ -34,13 +34,49 @@ fn kind_name(k: Kind, l: Lang) -> &'static str {
     }
 }
 
-fn neck_name(n: Neck, l: Lang) -> &'static str {
+pub fn neck_name(n: Neck, l: Lang) -> &'static str {
     match n {
         Neck::Round => l.pick("round neck", "cổ tròn"),
         Neck::V => l.pick("V-neck", "cổ V"),
         Neck::Boat => l.pick("boat neck", "cổ thuyền"),
         Neck::Square => l.pick("square neck", "cổ vuông"),
         Neck::Stand => l.pick("stand collar", "cổ đứng"),
+    }
+}
+
+/// A knob's name, and what its two ends give, in words a person uses about clothes.
+pub fn knob_name(knob: Knob, kind: Kind, l: Lang) -> [&'static str; 3] {
+    match knob {
+        Knob::Length => [l.pick("Length", "Độ dài"), l.pick("short", "ngắn"), l.pick("long", "dài")],
+        Knob::Fit => [l.pick("Fit", "Độ rộng"), l.pick("close", "ôm"), l.pick("loose", "rộng")],
+        Knob::Sleeve => [l.pick("Sleeves", "Tay áo"), l.pick("none", "không tay"), l.pick("long", "tay dài")],
+        Knob::SleeveFlare => [l.pick("Cuffs", "Cổ tay áo"), l.pick("narrow", "gọn"), l.pick("flared", "loe")],
+        Knob::NeckDepth => [l.pick("Neckline", "Độ sâu cổ"), l.pick("high", "cao"), l.pick("low", "sâu")],
+        Knob::Waist => [l.pick("Waist", "Eo"), l.pick("straight", "suông"), l.pick("nipped in", "chiết eo")],
+        Knob::Flare if kind == Kind::Trousers => [l.pick("Legs", "Ống quần"), l.pick("slim", "ôm"), l.pick("wide", "rộng")],
+        Knob::Flare if kind == Kind::Top || kind == Kind::AoDai => [l.pick("Hem", "Gấu áo"), l.pick("straight", "thẳng"), l.pick("flared", "xoè")],
+        Knob::Flare => [l.pick("Skirt", "Độ xoè"), l.pick("straight", "suông"), l.pick("full", "xoè")],
+        Knob::Slit => [l.pick("Side slits", "Xẻ tà"), l.pick("none", "không xẻ"), l.pick("high", "xẻ cao")],
+    }
+}
+
+/// A pattern piece's name, as written on the paper.
+pub fn piece_name(p: &Piece, l: Lang) -> String {
+    let name = match p.part {
+        Part::Front => l.pick("Front", "Thân trước"),
+        Part::Back => l.pick("Back", "Thân sau"),
+        Part::Sleeve => l.pick("Sleeve", "Tay áo"),
+        Part::Collar => l.pick("Collar", "Cổ áo"),
+        Part::SkirtFront => l.pick("Skirt front", "Váy trước"),
+        Part::SkirtBack => l.pick("Skirt back", "Váy sau"),
+        Part::Waistband => l.pick("Waistband", "Cạp"),
+        Part::LegFront => l.pick("Leg front", "Quần trước"),
+        Part::LegBack => l.pick("Leg back", "Quần sau"),
+    };
+    match p.side {
+        0 => name.to_string(),
+        s if s > 0 => format!("{name} {}", l.pick("left", "trái")),
+        _ => format!("{name} {}", l.pick("right", "phải")),
     }
 }
 

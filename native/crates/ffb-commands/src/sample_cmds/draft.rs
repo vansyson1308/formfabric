@@ -23,6 +23,7 @@ pub enum Kind {
     Band,
     Skirt,
     Leg,
+    Collar,
 }
 
 #[derive(Clone)]
@@ -34,6 +35,9 @@ pub struct Sleeve {
     pub cap: Vec<P2>,
     pub front: (usize, String),
     pub back: (usize, String),
+    /// Full width by height below the underarm, from the hem up, for a sleeve that follows the arm past the elbow;
+    /// empty for one that ends on the upper arm.
+    pub widths: Vec<(f64, f64)>,
 }
 
 #[derive(Clone)]
@@ -53,6 +57,8 @@ pub struct PanelDraft {
     pub pd: f64,
     pub notches: Vec<(String, f64)>,
     pub march: bool,
+    /// Set when the piece is drawn as part of a ring: the radius of its top edge.
+    pub fan: Option<f64>,
 }
 
 #[derive(Clone)]
@@ -188,12 +194,12 @@ impl PanelDraft {
         out
     }
 
-    pub fn json_points(&self) -> Value {
+    pub fn json_points(&self, by: P2) -> Value {
         Value::Array(
             self.pts
                 .iter()
                 .map(|q| {
-                    let mut v = json!({"p": q.p, "kind": if q.smooth { "smooth" } else { "corner" }});
+                    let mut v = json!({"p": [q.p[0] + by[0], q.p[1] + by[1]], "kind": if q.smooth { "smooth" } else { "corner" }});
                     if let Some(h) = q.h_in {
                         v["h_in"] = json!(h);
                     }
@@ -224,7 +230,7 @@ impl PanelDraft {
     }
 }
 
-fn arm_ring_arcs(info: &Info, y: f64, d: f64, x: f64) -> (f64, f64) {
+pub(crate) fn arm_ring_arcs(info: &Info, y: f64, d: f64, x: f64) -> (f64, f64) {
     let pts = info.ring_pts(y, d);
     let xm = pts.iter().map(|p| p[0]).fold(f64::MIN, f64::max) - 1.0;
     let x = x.min(xm);
@@ -349,7 +355,7 @@ fn fit_armhole(info: &Info, cw: f64, strap: Option<f64>, d_top: f64) -> (f64, f6
 }
 
 pub(super) fn finish_panel(name: &str, kind: Kind, back: bool, built: (Vec<DPt>, Vec<(String, usize, usize)>), y0: f64, side_sum: Vec<(f64, f64)>) -> PanelDraft {
-    PanelDraft { name: name.to_string(), kind, back, pts: built.0, runs: built.1, y0, side_sum, hip_clamp: None, ad: 200.0, d_top: 10.0, sleeve: None, leg: None, pd: 22.0, notches: Vec::new(), march: kind == Kind::Bodice }
+    PanelDraft { name: name.to_string(), kind, back, pts: built.0, runs: built.1, y0, side_sum, hip_clamp: None, ad: 200.0, d_top: 10.0, sleeve: None, leg: None, pd: 22.0, notches: Vec::new(), march: kind == Kind::Bodice, fan: None }
 }
 
 fn sleeve_panel(info: &Info, arm_index: usize, ah_f: f64, ah_b: f64, name: &str) -> (PanelDraft, f64) {
@@ -387,7 +393,7 @@ fn sleeve_panel(info: &Info, arm_index: usize, ah_f: f64, ah_b: f64, name: &str)
     bd.curve("cap_f", &sf, false);
     bd.close_line("side_l");
     let mut p = finish_panel(name, Kind::Sleeve, false, bd.finish(), 0.0, Vec::new());
-    p.sleeve = Some(Sleeve { sign: 1.0, bw, hw, ls, cap, front: (0, "armhole_r".into()), back: (1, "armhole_l".into()) });
+    p.sleeve = Some(Sleeve { sign: 1.0, bw, hw, ls, cap, front: (0, "armhole_r".into()), back: (1, "armhole_l".into()), widths: Vec::new() });
     (p, ch)
 }
 
