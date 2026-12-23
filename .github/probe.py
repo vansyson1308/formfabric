@@ -1,19 +1,14 @@
 import base64, gzip, json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
-CASES = {
-    "sample_tshirt": "tshirt",
-    "top_w0": {"kind": "top", "weld": 0},
-    "top_w1": {"kind": "top", "weld": 1},
-    "top": {"kind": "top"},
-    "top_long_w1": {"kind": "top", "sleeve": 100, "fit": 70, "neck": "v", "weld": 1},
-    "top_long": {"kind": "top", "sleeve": 100, "fit": 70, "neck": "v"},
-    "top_bell": {"kind": "top", "sleeve": 90, "sleeve_flare": 90, "neck": "boat"},
-    "ao_dai_w1": {"kind": "ao_dai", "weld": 1},
-    "ao_dai": {"kind": "ao_dai"},
-    "dress_full": {"kind": "dress", "flare": 90, "sleeve": 30, "neck": "square"},
-    "skirt": {"kind": "skirt"},
-    "trousers": {"kind": "trousers"},
-}
+CASES = {}
+for q in ("normal", "quality", "vbd"):
+    CASES["sample_tshirt_" + q] = ("tshirt", q)
+    CASES["top_" + q] = ({"kind": "top"}, q)
+    CASES["ao_dai_" + q] = ({"kind": "ao_dai"}, q)
+CASES["top_w0_normal"] = ({"kind": "top", "weld": 0}, "normal")
+CASES["top_w1_normal"] = ({"kind": "top", "weld": 1}, "normal")
+CASES["top_long_normal"] = ({"kind": "top", "sleeve": 100, "fit": 70, "neck": "v"}, "normal")
+CASES["dress_full_normal"] = ({"kind": "dress", "flare": 90, "sleeve": 30, "neck": "square"}, "normal")
 def call(s, name_, **a):
     r = json.loads(s.dispatch(name_, json.dumps(a)))
     if not r["ok"]:
@@ -21,7 +16,7 @@ def call(s, name_, **a):
     return r["result"]
 def one(item):
     import ffb_engine
-    name, d = item
+    name, (d, q) = item
     d = dict(d) if isinstance(d, dict) else d
     os.environ["FFB_WELD"] = str(d.pop("weld", 3)) if isinstance(d, dict) else "3"
     t = time.time()
@@ -30,6 +25,8 @@ def one(item):
         m = call(s, "sample.load", name=d) if isinstance(d, str) else call(s, "design.make", design=d, lang="vi")
         out = {"title": m["title"], "changes": [c["text"] for c in m.get("changes", [])], "seams": {x["name"]: x["mismatch"] for x in m["seams"]}, "panels": {p["name"]: p["vertices"] for p in m["panels"]}}
         files = {}
+        got = call(s, "sim.settings", **({"method": "vbd"} if q == "vbd" else {"preset": q}))
+        out["set"] = {k: got[k] for k in ("substeps", "cg_tolerance", "self_collision", "method") if k in got}
         call(s, "sim.reset")
         run = []
         for frames in (0, 1, 39, 80):
