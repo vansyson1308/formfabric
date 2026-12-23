@@ -4,7 +4,7 @@ Living context for the window. What would be comments in `frontend/` lives here,
 
 ## Unreleased · more garments on the Design screen
 
-- `studio/index.ts` :: `start` · a garment picked from the list brings its own stretch as long as no cloth was chosen; a hoodie drawn for a woven cloth was much wider than the one people expect.
+- `studio/index.ts` :: `start`, `suit` · a garment picked from the list brings its own stretch and its usual cloth as long as nobody chose one; a hoodie drawn for a woven cloth was much wider than the one people expect.
 - `Studio.paint` · the zip choice is hidden where `may_zip` is false. The garments, necks and knobs still come from `design.options`, so new ones need nothing here.
 
 ## Unreleased · the Design screen

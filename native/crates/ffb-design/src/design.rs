@@ -80,11 +80,6 @@ impl Kind {
         matches!(self, Kind::Hoodie | Kind::Jacket)
     }
 
-    /// Whether an elastic holds the waist, so that it stretches to get in.
-    pub fn is_elastic(self) -> bool {
-        self == Kind::Joggers
-    }
-
     /// Whether the hem and the cuffs end in a stretchy band.
     pub fn is_ribbed(self) -> bool {
         matches!(self, Kind::Hoodie | Kind::Jacket)
@@ -257,6 +252,11 @@ impl Design {
             Kind::Jacket => Front::Zip,
             _ => Front::Whole,
         }
+    }
+
+    /// Whether an elastic holds the waist and the hips go through it: always in joggers, and in trousers with no zip.
+    pub fn elastic(&self) -> bool {
+        self.kind == Kind::Joggers || self.kind == Kind::Trousers && !self.opening
     }
 
     /// Whether a zip in the back is a choice: not where the front opens, nor where a knit is pulled on.

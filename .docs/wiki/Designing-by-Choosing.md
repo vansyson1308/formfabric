@@ -8,7 +8,7 @@ A garment can be made without drawing a line. A design is a kind of garment, a n
 | --- | --- | --- |
 | top, shirt, áo bà ba, hoodie, jacket, waistcoat | dress, áo dài, jumpsuit | skirt, pleated skirt, tiered skirt, trousers, joggers |
 
-The necks are round, V, boat, square, stand collar, shirt collar, hood and thin straps; each garment offers those that suit it. Shirts, áo bà ba and waistcoats button in front, and so does a dress with a shirt collar. A jacket has a zip in front. Hoodies and joggers are pulled on and count on a knit; the others can have a zip in the back.
+The necks are round, V, boat, square, stand collar, shirt collar, hood and thin straps; each garment offers those that suit it. Shirts, áo bà ba and waistcoats button in front, and so does a dress with a shirt collar. A jacket has a zip in front. Hoodies and joggers are pulled on and count on a knit; the others can have a zip in the back, and trousers without one get an elastic waist.
 
 ## The commands
 

@@ -41,7 +41,10 @@ pub(crate) fn put_on(kind: Kind, pieces: &mut Vec<Piece>) -> Vec<Patch> {
             put(pieces, 0, 1, [0.42 * half, -0.5 * size[1]], patch(size[0], size[1]), size, vec!["base", "side_r", "side_l"]);
         }
         Kind::BaBa => {
-            let size = [(0.55 * half).min(140.0), (0.6 * half).min(150.0).min(0.6 * -low)];
+            let mut size = [(0.55 * half).min(140.0), (0.6 * half).min(150.0).min(0.6 * -low)];
+            // The narrowest part of the front beside the pocket leaves room for it.
+            let beside = (0..=8).filter_map(|k| front.half_at(front.level + low + 45.0 + size[1] * f64::from(k) / 8.0)).fold(f64::MAX, f64::min);
+            size[0] = size[0].min(2.0 * (beside - 12.0 - 0.5 * half)).max(60.0);
             for (on, side) in [(0, 1), (2, -1)] {
                 put(pieces, on, side, [0.5 * half * f64::from(side), low + 45.0], patch(size[0], size[1]), size, vec!["base", "side_r", "side_l"]);
             }

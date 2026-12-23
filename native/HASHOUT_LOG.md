@@ -16,8 +16,10 @@ Living context for the Rust engine. What would be comments in the crates lives h
 - `sample_cmds.rs` :: `PLAIN` · collars, hoods, pockets and pleats keep a finer spacing of their own unless the one asked for is finer still; pleats always keep theirs.
 - `design.rs` :: `may_zip` · where a garment opens in front or is pulled on, `opening` has no effect; `design.preview` says so and the screen hides the choice.
 - `design_cmds.rs` :: `blank` · a design meant for a knit is made in cotton jersey when no cloth is named and there is none to keep.
-- `brief.rs` :: `Reading::missing` · what a garment has no place for (pleats on a dress, a hood on a skirt) is told as not possible yet instead of being dropped without a word.
-- `print/template.rs` :: `allowance` · 55 mm outside the middle of a buttoned front make a stand of 3 cm turned back on itself; cuffs and bands are cut twice as deep and folded; the lower edge of a piece that is joined to another one is a seam. `places` draws the pockets on the front, `folds` the pleats and the edge of the button stand.
+- `brief.rs` :: `Reading::missing` · what a garment has no place for (pleats on a dress, a zip in a shirt, a shirt without its pocket) is told as not possible yet instead of being dropped without a word.
+- `design.rs` :: `elastic` · trousers without a zip and joggers share the waist: cut wide enough for the hips and gathered into a band in 3D, a casing with an elastic on paper. Only joggers have ribbed cuffs.
+- `cut.rs` · a dress that buttons down the front is never cut apart at the waist, so its flare is limited to what side seams give: a closed waist seam under buttons could not be put on. An independent review found it.
+- `print/template.rs` :: `allowance` · 55 mm outside the middle of a buttoned front make a stand of 3 cm turned back on itself; cuffs and bands are cut twice as deep and folded; the lower edge of a piece that is joined to another one is a seam. `places` draws the pockets on the front, `folds` the pleats and the edge of the button stand. `over_the_stand` lengthens a collar by 15 mm at each end, because on paper the fronts overlap and in 3D they are sewn edge to edge.
 - Not done: the shape of a hood on the head is a little crumpled, and shirts and hoodies keep some folds across the chest at the default spacing. Zips, buttons and buttonholes are on paper only.
 
 ## Unreleased · a pattern to sew at home

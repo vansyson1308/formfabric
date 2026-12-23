@@ -46,6 +46,7 @@ pub struct Cut {
     pub waist: f64,
     /// How wide the upper edge is cut where an elastic gathers it into the waist; the waist itself elsewhere.
     pub waist_cut: f64,
+    pub elastic: bool,
     pub hip: f64,
     pub hem: f64,
     pub y_hem: f64,
@@ -68,6 +69,8 @@ fn hems(kind: Kind, b: &Body) -> (f64, f64) {
         k if k.is_top() => (b.y_waist - 10.0, b.y_crotch - 0.35 * (b.y_crotch - b.y_knee)),
         Kind::AoDai => (b.y_knee, 60.0),
         Kind::Joggers => (b.y_crotch - 120.0, 55.0),
+        // Three tiers need some length, and the first one has to hold a zip.
+        Kind::Tiered => (b.y_crotch - 200.0, 40.0),
         k if k.has_legs() => (b.y_crotch - 70.0, 25.0),
         _ => (b.y_crotch - 70.0, 40.0),
     }
@@ -105,7 +108,7 @@ fn neck_line(d: &Design, b: &Body) -> NeckLine {
         Neck::Stand | Neck::Shirt | Neck::Hood => {
             let edge = |w: f64| 2.0 * (quarter(w, 1.12 * w) + quarter(w, 0.3 * w));
             let room = if d.kind.is_outer() { 34.0 + 78.0 * k } else { 14.0 + 26.0 * k };
-            let w = if d.neck == Neck::Hood { ((1.04 - 0.72 * d.stretch.min(0.25)) * b.head).max(b.neck + room) } else { b.neck + room } / edge(1.0);
+            let w = if d.neck == Neck::Hood { ((1.04 - 0.72 * d.stretch.min(0.25)) * b.head).max((b.head + 24.0) / (1.0 + crate::rules::PULL * d.stretch.clamp(0.0, 0.6))).max(b.neck + room) } else { b.neck + room } / edge(1.0);
             (w, 1.12 * w, 0.3 * w)
         }
     };
@@ -168,7 +171,8 @@ pub fn cut(d: &Design, b: &Body) -> Cut {
     } else if d.kind == Kind::AoDai {
         hip + 30.0 + 380.0 * k(Knob::Flare) / 100.0
     } else {
-        let open = (260.0 * (1.0 - drop / 107.0)).max(0.0) + 2.42 * drop;
+        // A front that buttons down to the hem stays in one piece from the shoulder, so its side seams give the flare.
+        let open = if d.front() == crate::Front::Buttons && !d.kind.is_top() { 1.3 * drop } else { (260.0 * (1.0 - drop / 107.0)).max(0.0) + 2.42 * drop };
         hip - 0.12 * drop + open * k(Knob::Flare) / 100.0
     };
     let hem = if d.kind == Kind::Pleated { 3.0 * waist } else { hem };
@@ -204,11 +208,16 @@ pub fn cut(d: &Design, b: &Body) -> Cut {
     let band = d.kind.is_ribbed().then(|| Band { girth: b.trunk(y_hem.max(b.y_hip)) * 1.02 + mix(0.0, 20.0, 90.0, fit), deep: RIB });
     let hem = band.map_or(hem, |x| hem.clamp(1.06 * x.girth, 1.2 * x.girth));
     let cuff = cuff.or(ankle);
-    let waist_cut = if d.kind.is_elastic() { waist.max(0.97 * hip) } else { waist };
-    Cut { kind: d.kind, bust, waist, waist_cut, hip, hem, y_hem, y_slit, neck: d.kind.has_bodice().then(|| neck_line(d, b)), sleeve, sleeve_top, sleeve_hem, thigh, leg_hem, cuff, band }
+    let waist_cut = if d.elastic() { waist.max(0.97 * hip) } else { waist };
+    Cut { kind: d.kind, bust, waist, waist_cut, elastic: d.elastic(), hip, hem, y_hem, y_slit, neck: d.kind.has_bodice().then(|| neck_line(d, b)), sleeve, sleeve_top, sleeve_hem, thigh, leg_hem, cuff, band }
 }
 
 impl Cut {
+    /// How wide a leg ends: the band under it, where it has one.
+    pub fn leg_end(&self) -> f64 {
+        self.cuff.filter(|_| self.kind == Kind::Joggers).map_or(self.leg_hem, |x| x.girth)
+    }
+
     /// A hem at its present height that opens `by` more than a skirt falling straight from the hips.
     pub(crate) fn girth_at_hem(&self, b: &Body, by: f64) -> f64 {
         let straight = if self.y_hem < b.y_hip { self.hip } else { along(&[(b.y_hip, self.hip), (b.y_waist, self.waist)], self.y_hem) };

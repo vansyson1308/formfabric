@@ -182,6 +182,7 @@ describe('the design screen', () => {
     await settled();
     expect(calls.filter((c) => c[0] === 'design.preview').at(-1)?.[1].design).toMatchObject({ kind: 'hoodie', stretch: 0.15 });
     expect(box?.hidden).toBe(true);
+    expect(root.querySelector('[data-k="cloths"] [aria-pressed="true"]')?.textContent).toBe('Jersey');
   });
 
   it('draws what a sentence says and tells what it could not do', async () => {

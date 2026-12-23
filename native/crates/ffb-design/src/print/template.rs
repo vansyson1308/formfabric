@@ -9,7 +9,7 @@ const NECK: f64 = 7.0;
 const ZIP: f64 = 15.0;
 const CASING: f64 = 35.0;
 /// Outside the middle line of a buttoned front: half of the button stand, the stand turned back, and its edge.
-const STAND: f64 = 15.0 + 30.0 + 10.0;
+const STAND: f64 = OVERLAP + 30.0 + 10.0;
 
 /// A paper piece ready to cut: half a piece when it is cut on folded cloth.
 pub struct Template {
@@ -182,11 +182,6 @@ fn end_at(line: &mut Vec<P>, x: f64) {
     line.push(at);
 }
 
-/// Whether an elastic runs in the turned-in waist of the legs instead of a zip.
-pub fn elastic(d: &Design) -> bool {
-    d.kind == Kind::Joggers || d.kind == Kind::Trousers && !d.opening
-}
-
 /// Whether a piece is cut twice as deep and folded in half along its hem line.
 fn doubled(p: &Piece) -> bool {
     matches!(p.part, Part::Cuff | Part::LegCuff | Part::BandFront | Part::BandBack)
@@ -199,7 +194,7 @@ fn allowance(p: &Piece, w: &Whole, edge: &str) -> f64 {
         "hem" if w.joined(p) => SEAM,
         "fold" => 0.0,
         // The ends of a cuff with a button lie over each other.
-        "side_r" | "side_l" if p.part == Part::Cuff && !d.kind.is_ribbed() => 2.0 * SEAM,
+        "end_r" | "end_l" if p.part == Part::Cuff && !d.kind.is_ribbed() => 2.0 * SEAM,
         "opening" => ZIP,
         "hem" => {
             let ys = p.outline.trace("hem").into_iter().map(|q| q[1]);
@@ -219,7 +214,7 @@ fn allowance(p: &Piece, w: &Whole, edge: &str) -> f64 {
         "mouth_r" | "mouth_l" => ZIP,
         "neck_r" | "neck_l" if !d.neck.is_collar() => NECK,
         "armhole_r" | "armhole_l" if w.pattern.cut.sleeve <= 0.0 => NECK,
-        "waist" if elastic(d) => 0.0,
+        "waist" if d.elastic() => 0.0,
         _ => SEAM,
     }
 }
@@ -313,7 +308,7 @@ fn folds(p: &Piece, w: &Whole) -> Vec<([P; 2], bool)> {
     if w.design.front() == Front::Buttons && p.side > 0 {
         let ys: Vec<f64> = ["front", "gap_top", "gap_low"].iter().flat_map(|e| p.outline.trace(e)).map(|q| q[1]).collect();
         if !ys.is_empty() {
-            out.push(([[-15.0, ys.iter().copied().fold(f64::MIN, f64::max)], [-15.0, ys.iter().copied().fold(f64::MAX, f64::min)]], false));
+            out.push(([[-OVERLAP, ys.iter().copied().fold(f64::MIN, f64::max)], [-OVERLAP, ys.iter().copied().fold(f64::MAX, f64::min)]], false));
         }
     }
     out
@@ -349,10 +344,30 @@ fn zip(p: &Piece, w: &Whole) -> Option<f64> {
     }
 }
 
+/// How far the edge of a finished button stand lies outside the middle line.
+const OVERLAP: f64 = 15.0;
+
+/// A collar whose ends reach to the edges of the button stands, with a mark where it passes the middle line.
+fn over_the_stand(p: &Piece) -> Piece {
+    let mut out = p.clone();
+    let half = p.widths[0].1;
+    for n in out.outline.nodes.iter_mut().filter(|n| n.p[0].abs() > half - 10.0) {
+        let by = OVERLAP * n.p[0].signum();
+        for q in [Some(&mut n.p), n.h_in.as_mut(), n.h_out.as_mut()].into_iter().flatten() {
+            q[0] += by;
+        }
+    }
+    let t = OVERLAP / out.outline.length("bottom_r").max(1.0);
+    out.notches.extend([("bottom_r", 1.0 - t), ("bottom_l", t)]);
+    out
+}
+
 /// The paper for one piece, or none for the second of a mirrored pair.
 pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
     let d = w.design;
-    if p.side < 0 || p.part == Part::Waistband && elastic(d) {
+    let lengthened = (p.part == Part::Collar && d.front() == Front::Buttons).then(|| over_the_stand(p));
+    let p = lengthened.as_ref().unwrap_or(p);
+    if p.side < 0 || p.part == Part::Waistband && d.elastic() {
         return None;
     }
     let zip = zip(p, w);
@@ -377,7 +392,7 @@ pub fn template(p: &Piece, w: &Whole, l: Lang) -> Option<Template> {
         lines[i].1 = a;
         lines[j].1 = b;
     }
-    if let Some(i) = edges.iter().position(|e| e.0 == "waist").filter(|_| elastic(d)) {
+    if let Some(i) = edges.iter().position(|e| e.0 == "waist").filter(|_| d.elastic()) {
         let (before, after) = (lines[(i + n - 1) % n].1.clone(), lines[(i + 1) % n].1.clone());
         casing(&mut lines[i].1, &before, &after);
     }

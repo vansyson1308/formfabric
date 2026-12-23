@@ -345,7 +345,7 @@ fn crotch_room(c: &Cut, hip: f64) -> f64 {
 
 pub(crate) fn trousers(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
     let (mut pieces, mut seams) = legs(c, form, None);
-    if c.kind != Kind::Joggers {
+    if !c.elastic {
         return (pieces, seams);
     }
     let half = 0.5 * c.waist;

@@ -126,7 +126,7 @@ fn band_across(b: &Body, waist: f64, elastic: bool, out: &mut Vec<Stroke>) {
 
 fn legs(d: &Design, b: &Body, c: &Cut, out: &mut Vec<Stroke>) {
     let top = b.y_waist;
-    let cuff = c.cuff.filter(|_| d.kind.is_elastic());
+    let cuff = c.cuff.filter(|_| d.kind == Kind::Joggers);
     let low = c.y_hem + cuff.map_or(0.0, |x| x.deep);
     let centre = |y: f64| 0.5 * b.leg(b.y_crotch) / std::f64::consts::PI + 4.0 - 0.02 * (b.y_crotch - y);
     let leg = |y: f64| 0.5 * (c.thigh + (c.leg_hem - c.thigh) * ((b.y_crotch - y) / (b.y_crotch - low).max(1.0)).clamp(0.0, 1.0)) / 2.45;
@@ -199,7 +199,7 @@ pub fn sketch(d: &Design, b: &Body) -> Vec<Stroke> {
         legs(d, b, c, &mut out);
     }
     if !d.kind.has_bodice() && d.kind.has_legs() {
-        band_across(b, c.waist, d.kind.is_elastic(), &mut out);
+        band_across(b, c.waist, d.elastic(), &mut out);
         return out;
     }
     let fold = |girth: f64, y: f64| half_seen(b, girth, y);

@@ -39,7 +39,7 @@ pub fn kind_name(k: Kind, l: Lang) -> &'static str {
         Kind::Pleated => l.pick("Pleated skirt", "Chân váy xếp ly"),
         Kind::Tiered => l.pick("Tiered skirt", "Chân váy tầng"),
         Kind::Trousers => l.pick("Trousers", "Quần"),
-        Kind::Joggers => l.pick("Joggers", "Quần lưng thun"),
+        Kind::Joggers => l.pick("Joggers", "Quần jogger"),
     }
 }
 
@@ -143,8 +143,8 @@ pub fn describe(d: &Design, b: &Body, l: Lang) -> String {
     let flare = d.get(Knob::Flare);
     if d.kind == Kind::Pleated {
         parts.push(if flare < 35.0 { l.pick("narrow pleats", "ly nhỏ") } else if flare < 75.0 { l.pick("knife pleats", "ly vừa") } else { l.pick("wide pleats", "ly to") });
-    } else if d.kind.is_elastic() {
-        parts.push(l.pick("elastic waist", "bo ống"));
+    } else if d.kind == Kind::Joggers {
+        parts.push(l.pick("ribbed cuffs", "bo ống"));
     } else if d.kind.has_legs() {
         parts.push(if flare < 20.0 {
             l.pick("slim legs", "ống ôm")
@@ -153,6 +153,9 @@ pub fn describe(d: &Design, b: &Body, l: Lang) -> String {
         } else {
             l.pick("wide legs", "ống rộng")
         });
+        if d.elastic() {
+            parts.push(l.pick("elastic waist", "lưng thun"));
+        }
     } else if !d.kind.is_top() && d.kind != Kind::AoDai {
         parts.push(if flare < 18.0 {
             l.pick("straight", "dáng suông")

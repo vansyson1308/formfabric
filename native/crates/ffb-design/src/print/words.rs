@@ -248,7 +248,7 @@ pub fn sizes(m: &Make, b: &crate::Body, l: Lang) -> (Vec<(String, String)>, Stri
     if c.y_hem < b.y_hip {
         out.push((pick(l, "Hips", "Vòng hông"), c.hip));
     }
-    out.push(if m.design.kind.has_legs() { (pick(l, "Leg opening", "Vòng ống"), c.leg_hem) } else { (pick(l, "Hem all round", "Vòng gấu"), c.hem) });
+    out.push(if m.design.kind.has_legs() { (pick(l, "Leg opening", "Vòng ống"), c.leg_end()) } else { (pick(l, "Hem all round", "Vòng gấu"), c.hem) });
     let who = pick(l, "Height {h}, bust {b}, waist {w}, hips {p}", "Cao {h}, ngực {b}, eo {w}, hông {p}").replace("{h}", &cm(b.height)).replace("{b}", &cm(b.bust)).replace("{w}", &cm(b.waist)).replace("{p}", &cm(b.hip));
     (out.into_iter().map(|(n, v)| (n.to_string(), cm(v))).collect(), who)
 }
@@ -283,7 +283,7 @@ pub fn steps(m: &Make, l: Lang) -> Vec<String> {
             pick(l, "Sew the buttonholes and the buttons.", "Thùa khuy và đính cúc.")
         });
     }
-    if m.hem > 0.0 {
+    if m.hem > 0.0 && m.design.kind != Kind::Pleated {
         out.push(pick(l, "Iron every seam open, try it on, then turn the hem up {hem} and sew it.", "Ủi rẽ các đường may, mặc thử, rồi gập gấu lên {hem} và may."));
     } else {
         out.push(pick(l, "Iron every seam and try it on.", "Ủi lại các đường may rồi mặc thử."));
@@ -305,15 +305,27 @@ fn bodice(m: &Make, l: Lang, out: &mut Vec<&str>) {
         });
     }
     if m.sleeveless() {
-        out.push(pick(l, "Bind the armholes the same way.", "Viền hai vòng nách theo cách đó."));
+        out.push(if m.bound_neck() {
+            pick(l, "Bind the armholes the same way.", "Viền hai vòng nách theo cách đó.")
+        } else {
+            pick(l, "Bind the armholes: sew the bias tape 7 mm from the edge, stretching it slightly, turn it inside and sew it down.", "Viền hai vòng nách: may dây viền cách mép 7 mm, kéo dây hơi căng, lật vào trong rồi may đè.")
+        });
         out.push(if slit { pick(l, "Sew the side seams from the armhole down to the dot where the slit starts.", "May hai đường sườn từ nách xuống tới chấm xẻ tà.") } else { pick(l, "Sew the side seams.", "May hai đường sườn.") });
     } else {
         out.push(pick(l, "Set the sleeves in while the garment lies flat: the mark at the top of the sleeve meets the shoulder seam, the second mark meets the one on the back. The sleeve is a little longer, so ease it in without pleats.", "Tra tay khi áo còn trải phẳng: vạch ở đỉnh tay khớp với đường vai, vạch còn lại khớp với vạch ở thân sau. Mép tay hơi dài hơn, rải đều cho khỏi nhăn."));
-        out.push(if slit { pick(l, "Sew each side in one go, from the cuff through the underarm down to the dot where the slit starts.", "May liền một đường mỗi bên, từ cửa tay qua nách xuống tới chấm xẻ tà.") } else { pick(l, "Sew each side in one go, from the cuff through the underarm to the lower edge.", "May liền một đường mỗi bên, từ cửa tay qua nách xuống hết sườn.") });
+        let buttoned = m.has(Part::Cuff) && !m.ribbed();
+        if buttoned {
+            out.push(pick(l, "On each sleeve seam make a mark 8 cm above the lower edge. The seam stops there, and what is below stays open.", "Trên đường may tay, đánh dấu cách mép dưới 8 cm. Chỉ may tới dấu này, phần dưới để hở làm xẻ tay."));
+        }
+        out.push(if buttoned && slit {
+            pick(l, "Sew each side in one go, from the mark through the underarm down to the dot where the slit starts.", "May liền một đường mỗi bên, từ dấu ở tay qua nách xuống tới chấm xẻ tà.")
+        } else if buttoned {
+            pick(l, "Sew each side in one go, from the mark through the underarm to the lower edge.", "May liền một đường mỗi bên, từ dấu ở tay qua nách xuống hết sườn.")
+        } else if slit { pick(l, "Sew each side in one go, from the cuff through the underarm down to the dot where the slit starts.", "May liền một đường mỗi bên, từ cửa tay qua nách xuống tới chấm xẻ tà.") } else { pick(l, "Sew each side in one go, from the cuff through the underarm to the lower edge.", "May liền một đường mỗi bên, từ cửa tay qua nách xuống hết sườn.") });
         out.push(match (m.has(Part::Cuff), m.ribbed()) {
             (false, _) => pick(l, "Turn up the cuffs {cuff} and sew them.", "Gập cửa tay lên {cuff} rồi may."),
             (true, true) => pick(l, "Sew the ends of each cuff together into a ring and fold it in half lengthwise. Stretch it to the edge of the sleeve while you sew it on.", "May nối hai đầu mỗi bo tay thành vòng, gập đôi theo chiều dọc. Kéo giãn bo cho bằng cửa tay trong lúc may."),
-            (true, false) => pick(l, "Leave the last 8 cm of each sleeve seam open and hem that opening. Gather the sleeve until it fits the cuff. Sew the cuff on, one end reaching 2 cm past the opening for the button, fold it in half to the inside, sew its ends and sew it down.", "Chừa hở 8 cm cuối đường may tay và may viền chỗ hở. Rút chun cửa tay cho vừa măng sét. May măng sét vào, chừa một đầu dài hơn 2 cm để đính cúc, gập đôi vào trong, may hai đầu rồi may đè."),
+            (true, false) => pick(l, "Hem the opening of each sleeve. Gather the sleeve until it fits the cuff. Sew the cuff on, one end reaching 2 cm past the opening for the button, fold it in half to the inside, sew its ends and sew it down.", "May viền hai mép chỗ hở của mỗi tay. Rút chun cửa tay cho vừa măng sét. May măng sét vào, chừa một đầu dài hơn 2 cm để đính cúc, gập đôi vào trong, may hai đầu rồi may đè."),
         });
     }
     if m.has(Part::BandBack) {
@@ -324,7 +336,8 @@ fn bodice(m: &Make, l: Lang, out: &mut Vec<&str>) {
         out.push(pick(l, "Join the skirt to the bodice at the waist, matching the sides and the centre front.", "Ráp váy vào thân áo ở eo, khớp hai sườn và giữa trước."));
     }
     if m.has(Part::LegFront) {
-        out.push(pick(l, "Join each front leg to its back at the side and at the inner leg. Put one leg inside the other, good sides together, and sew the crotch seam from the front waist round to the dot at the back.", "Ráp mỗi ống quần trước với ống sau ở sườn ngoài và đường trong chân. Lồng ống này vào ống kia, mặt phải áp nhau, may đường đáy từ eo trước vòng ra tới chấm tròn ở phía sau."));
+        out.push(pick(l, "Join each front leg to its back at the side and at the inner leg.", "Ráp mỗi ống quần trước với ống sau ở sườn ngoài và đường trong chân."));
+        out.push(crotch(m, l));
         out.push(pick(l, "Join the legs to the bodice at the waist, matching the sides and the centre front.", "Ráp phần quần vào thân áo ở eo, khớp hai sườn và giữa trước."));
     }
     if m.has(Part::LegFront) && m.zip.is_some() {
@@ -339,9 +352,13 @@ fn bodice(m: &Make, l: Lang, out: &mut Vec<&str>) {
             pick(l, "Iron the interfacing onto one collar piece. Lay the two pieces good sides together, sew the ends and the outer edge, turn right side out and iron.", "Ép keo vào một mảnh cổ. Úp hai mảnh vào nhau, may hai đầu và cạnh ngoài, lộn ra rồi ủi.")
         });
         if m.has(Part::ShirtCollar) {
-            out.push(pick(l, "Put the collar fall between the two layers of the stand, its middle at the middle of the stand, and sew along the top.", "Đặt lá cổ vào giữa hai lớp chân cổ, khớp điểm giữa, rồi may dọc cạnh trên."));
+            out.push(pick(l, "Put the collar fall between the two layers of the stand, middle on middle, its ends 1.5 cm from the ends of the stand. Sew along the top and both ends, turn right side out and iron.", "Đặt lá cổ vào giữa hai lớp chân cổ, khớp điểm giữa, hai đầu lá cổ cách hai đầu chân cổ 1,5 cm. May cạnh trên và hai đầu, lộn ra rồi ủi."));
         }
-        out.push(pick(l, "Sew the outer layer of the collar to the neck, its middle at the centre back and its ends at the middle lines of the fronts. Fold the inner edge under and sew it down.", "May lớp cổ ngoài vào vòng cổ, giữa cổ ở giữa lưng, hai đầu ở đường giữa của hai thân trước. Gập mép lớp trong vào rồi may đè."));
+        out.push(if m.buttoned() {
+            pick(l, "Sew the outer layer of the collar to the neck, its middle at the centre back, its marks at the middle lines of the fronts and its ends at the edges of the button stands. Fold the inner edge under and sew it down.", "May lớp cổ ngoài vào vòng cổ: giữa cổ ở giữa lưng, vạch dấu ở đường giữa của hai thân trước, hai đầu ở mép nẹp cúc. Gập mép lớp trong vào rồi may đè.")
+        } else {
+            pick(l, "Sew the outer layer of the collar to the neck, its middle at the centre back and its ends at the middle lines of the fronts. Fold the inner edge under and sew it down.", "May lớp cổ ngoài vào vòng cổ, giữa cổ ở giữa lưng, hai đầu ở đường giữa của hai thân trước. Gập mép lớp trong vào rồi may đè.")
+        });
     } else if m.collar() && m.zip.is_some() {
         out.push(pick(l, "Iron the interfacing onto one collar piece. Sew the two collar pieces together along the top and both ends, turn them right side out and iron.", "Ép keo vào một mảnh cổ. Úp hai mảnh cổ vào nhau, may cạnh trên và hai đầu, lộn ra rồi ủi."));
         out.push(pick(l, "Sew the outer collar to the neck, its middle at the centre front and its ends at the zip. Fold the inner collar edge under and sew it down. Add the hook at the ends of the collar.", "May lớp cổ ngoài vào vòng cổ, giữa cổ ở giữa trước, hai đầu ở chỗ khoá. Gập mép lớp cổ trong vào rồi may đè. Đính móc cài ở hai đầu cổ."));
@@ -373,7 +390,8 @@ fn zip(m: &Make, l: Lang, out: &mut Vec<&str>) {
 
 fn skirt(m: &Make, l: Lang, out: &mut Vec<&str>) {
     if m.design.kind == Kind::Pleated {
-        out.push(pick(l, "Iron the pleats before anything else: fold the cloth outwards along each long-dashed line and lay it on the next short-dashed line, all to the same side. Sew across the pleats 8 mm from the top to hold them.", "Ủi ly trước tiên: gập vải theo từng đường gạch dài cho nếp nổi ra ngoài, xếp về đường gạch ngắn kế bên, tất cả về một phía. May lược ngang mép trên, cách mép 8 mm, để giữ ly."));
+        out.push(pick(l, "Turn the lower edge of each piece up {hem} and sew it now, while the cloth is flat.", "Gập gấu mỗi mảnh lên {hem} rồi may ngay, lúc vải còn phẳng."));
+        out.push(pick(l, "Iron the pleats: fold outwards along the long-dashed lines and inwards along the short-dashed ones, so that each pleat lies flat in three layers. The pleats of the two halves of a piece turn away from its middle. Sew across them 8 mm from the top; the top is now as long as its part of the waistband.", "Ủi ly: gấp nếp nổi ra ngoài theo đường gạch dài, gấp nếp chìm vào trong theo đường gạch ngắn, để mỗi ly nằm phẳng thành ba lớp. Ly ở hai nửa mỗi mảnh ngả ra hai phía từ giữa. May lược ngang ly, cách mép trên 8 mm; lúc này mép trên dài vừa bằng phần cạp của nó."));
     }
     zip(m, l, out);
     out.push(if m.slit { pick(l, "Sew the side seams from the waist down to the dot where the slit starts.", "May hai đường sườn từ eo xuống tới chấm xẻ tà.") } else { pick(l, "Sew the side seams.", "May hai đường sườn.") });
@@ -392,13 +410,18 @@ fn skirt(m: &Make, l: Lang, out: &mut Vec<&str>) {
     }
 }
 
-fn trousers(m: &Make, l: Lang, out: &mut Vec<&str>) {
-    out.push(pick(l, "Join each front to its back at the side and at the inner leg.", "Ráp mỗi mảnh trước với mảnh sau ở sườn ngoài và ở đường trong chân."));
-    out.push(if m.zip.is_some() {
+/// The crotch seam, up to the zip where there is one.
+fn crotch(m: &Make, l: Lang) -> &'static str {
+    if m.zip.is_some() {
         pick(l, "Put one leg inside the other, good sides together, and sew the crotch seam from the front waist round to the dot at the back.", "Lồng ống này vào ống kia, mặt phải áp nhau, may đường đáy từ eo trước vòng ra tới chấm tròn ở phía sau.")
     } else {
         pick(l, "Put one leg inside the other, good sides together, and sew the crotch seam from the front waist to the back waist.", "Lồng ống này vào ống kia, mặt phải áp nhau, may đường đáy từ eo trước vòng ra eo sau.")
-    });
+    }
+}
+
+fn trousers(m: &Make, l: Lang, out: &mut Vec<&str>) {
+    out.push(pick(l, "Join each front to its back at the side and at the inner leg.", "Ráp mỗi mảnh trước với mảnh sau ở sườn ngoài và ở đường trong chân."));
+    out.push(crotch(m, l));
     if m.zip.is_some() {
         out.push(pick(l, "Sew the zip in above the dot at the centre back.", "Tra khoá vào giữa lưng, ở phần trên chấm tròn."));
         out.push(pick(l, "Sew the ribbon along the waist 1 cm from the edge, turn it inside and catch it at the seams. Add the hook.", "May dây băng dọc eo, cách mép 1 cm, lật vào trong rồi may giữ ở các đường ráp. Đính móc cài."));

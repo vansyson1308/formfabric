@@ -30,7 +30,7 @@ pub(super) fn sizes(c: &Cut, b: &Body) -> Value {
     }
     if c.leg_hem > 0.0 {
         out["thigh"] = json!(tenth(c.thigh));
-        out["leg_hem"] = json!(tenth(c.leg_hem));
+        out["leg_hem"] = json!(tenth(c.leg_end()));
     } else {
         out["hem"] = json!(tenth(c.hem));
     }

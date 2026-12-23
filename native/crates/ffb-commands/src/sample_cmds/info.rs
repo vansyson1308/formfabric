@@ -494,6 +494,7 @@ impl Info {
 
     /// The heights a thread of cloth passes on its way over the trunk, up or down from a height: one for every
     /// `step` of its length. `ring_at` gives the height whose ring a point lies round, `d_at` how far off it.
+    #[allow(clippy::too_many_arguments)]
     pub fn march(&self, from: f64, step: f64, steps: usize, arc: f64, back: bool, ring_at: &dyn Fn(f64) -> f64, d_at: &dyn Fn(f64) -> f64) -> Vec<f64> {
         let at = |y: f64, v: f64| {
             let p = self.column_point(ring_at(y), d_at(v), arc, back);
