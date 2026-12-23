@@ -77,25 +77,35 @@ fn neck_line(d: &Design, b: &Body) -> NeckLine {
     let base = b.neck / std::f64::consts::TAU;
     let k = d.get(Knob::NeckDepth) / 100.0;
     let shoulder = 0.5 * b.shoulder;
+    let chest = (b.y_shoulder - b.y_bust).max(1.25 * base + 30.0);
+    let down = |start: f64, share: f64| start.min(0.6 * chest) + (share * chest - start.min(0.6 * chest)) * k;
     let (half_width, front_drop, back_drop) = match d.neck {
-        Neck::Round => (base + 12.0 + 45.0 * k, 1.25 * base + 150.0 * k, 20.0 + 30.0 * k),
-        Neck::V => (base + 12.0 + 30.0 * k, 1.9 * base + 170.0 * k, 20.0 + 15.0 * k),
+        Neck::Round => (base + 12.0 + 58.0 * k, down(1.25 * base, 0.85), 20.0 + 35.0 * k),
+        Neck::V => (base + 12.0 + 48.0 * k, down(1.9 * base, 1.0), 20.0 + 30.0 * k),
         Neck::Boat => (base + 0.45 * (shoulder - base) + 0.3 * (shoulder - base) * k, 0.9 * base + 40.0 * k, 18.0 + 25.0 * k),
-        Neck::Square => (base + 22.0 + 40.0 * k, 1.4 * base + 130.0 * k, 25.0 + 30.0 * k),
-        Neck::Stand => (base + 6.0, 1.12 * base + 10.0 * k, 16.0),
+        Neck::Square => (base + 22.0 + 50.0 * k, down(1.4 * base, 0.85), 25.0 + 35.0 * k),
+        Neck::Stand => {
+            let edge = |w: f64| 2.0 * (quarter(w, 1.12 * w) + quarter(w, 0.3 * w));
+            let w = (b.neck + 14.0 + 26.0 * k) / edge(1.0);
+            (w, 1.12 * w, 0.3 * w)
+        }
     };
-    let half_width = half_width.min(shoulder - 45.0);
-    let front = match d.neck {
-        Neck::V => half_width.hypot(front_drop),
-        Neck::Square => half_width + front_drop,
-        _ => quarter(half_width, front_drop),
+    let edge = |scale: f64| {
+        let (w, front, back) = ((half_width * scale).min(shoulder - 30.0), front_drop * scale, back_drop * scale);
+        let front = match d.neck {
+            Neck::V => w.hypot(front),
+            Neck::Square => w + front,
+            _ => quarter(w, front),
+        };
+        2.0 * (front + quarter(w, back))
     };
+    let scale = ((b.neck + 12.0) / edge(1.0)).max(1.0);
     NeckLine {
         kind: d.neck,
-        half_width,
-        front_drop,
-        back_drop,
-        edge: 2.0 * (front + quarter(half_width, back_drop)),
+        half_width: (half_width * scale).min(shoulder - 30.0),
+        front_drop: front_drop * scale,
+        back_drop: back_drop * scale,
+        edge: edge(scale),
         collar: if d.neck == Neck::Stand { 35.0 } else { 0.0 },
     }
 }
@@ -109,8 +119,8 @@ pub fn cut(d: &Design, b: &Body) -> Cut {
     let (short, long) = hems(d.kind, b);
     let y_hem = short + (long - short) * k(Knob::Length) / 100.0;
     let close = b.waist * snug + mix(22.0, 45.0, 180.0, fit);
-    let straight = if d.kind.has_bodice() { bust.min(hip.max(close)) } else { close };
-    let waist = if d.kind.has_bodice() { straight + (close.min(straight) - straight) * k(Knob::Waist) / 100.0 } else { b.waist + if fit > 70.0 { 25.0 } else { 15.0 } };
+    let straight = if d.kind.has_bodice() { bust.min(hip.max(close)).max(close) } else { close };
+    let waist = if d.kind.has_bodice() { straight + (close.min(straight) - straight) * k(Knob::Waist) / 100.0 } else { b.waist + mix(12.0, 15.0, 30.0, fit) };
     let drop = (b.y_hip - y_hem).max(0.0);
     let hem = if d.kind == Kind::Trousers || y_hem >= b.y_hip {
         let at = if y_hem >= b.y_waist { waist } else { waist + (hip - waist) * ((b.y_waist - y_hem) / (b.y_waist - b.y_hip)).clamp(0.0, 1.0) };
@@ -118,10 +128,15 @@ pub fn cut(d: &Design, b: &Body) -> Cut {
     } else if d.kind == Kind::AoDai {
         hip + 30.0 + 380.0 * k(Knob::Flare) / 100.0
     } else {
-        hip - 0.12 * drop + (0.12 + 2.3) * drop * k(Knob::Flare) / 100.0
+        let open = (260.0 * (1.0 - drop / 107.0)).max(0.0) + 2.42 * drop;
+        hip - 0.12 * drop + open * k(Knob::Flare) / 100.0
     };
     let y_slit = {
-        let top = if d.kind == Kind::AoDai { b.y_waist - 20.0 } else { b.y_hip - 60.0 };
+        let top = match d.kind {
+            Kind::AoDai => b.y_waist - 20.0,
+            Kind::Top => (y_hem + 180.0).min(b.y_waist - 30.0),
+            _ => b.y_hip - 60.0,
+        };
         let reach = (top - y_hem).max(0.0);
         if d.kind.knobs().contains(&Knob::Slit) { y_hem + reach * k(Knob::Slit) / 100.0 } else { y_hem }
     };

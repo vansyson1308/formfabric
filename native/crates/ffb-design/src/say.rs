@@ -103,12 +103,8 @@ pub fn describe(d: &Design, b: &Body, l: Lang) -> String {
     format!("{}: {}", kind_name(d.kind, l), parts.join(", "))
 }
 
-fn cm(mm: f64) -> String {
-    format!("{:.0}", mm / 10.0)
-}
-
 fn put(text: &str, have: f64, need: f64) -> String {
-    text.replace("{have}", &cm(have)).replace("{need}", &cm(need)).replace("{more}", &cm((need - have).max(0.0).max(10.0)))
+    text.replace("{have}", &format!("{:.0}", (have / 10.0).floor())).replace("{need}", &format!("{:.0}", (need / 10.0).ceil()))
 }
 
 /// What a finding means for the person wearing the garment.
@@ -117,13 +113,14 @@ pub fn explain_finding(f: &Finding, l: Lang) -> String {
         Code::Breathe => l.pick("Too tight across the chest to breathe: {have} cm, and it needs {need} cm.", "Ngực quá chật, khó thở: áo {have} cm, cần {need} cm."),
         Code::WaistRoom => l.pick("Too tight at the waist: {have} cm, and it needs {need} cm.", "Eo quá chật: {have} cm, cần {need} cm."),
         Code::SitRoom => l.pick("Too tight at the hips to sit down: {have} cm, and it needs {need} cm.", "Hông quá chật để ngồi: {have} cm, cần {need} cm."),
+        Code::Collar => l.pick("The neck edge is tighter than the neck: {have} cm, and it needs {need} cm.", "Vòng cổ áo nhỏ hơn cổ người mặc: {have} cm, cần {need} cm."),
         Code::Head => l.pick("The head does not go through the neck: the opening is {have} cm and needs {need} cm.", "Đầu không chui qua cổ áo: vòng cổ {have} cm, cần {need} cm."),
         Code::GetIn => l.pick("There is no way in without a zip or buttons: the narrowest part is {have} cm and has to pass {need} cm.", "Không có khoá hay nút thì không mặc vào được: chỗ hẹp nhất {have} cm, phải qua được {need} cm."),
-        Code::Walk => l.pick("The hem is too narrow for a normal step: {have} cm, and a step needs {need} cm.", "Gấu quá hẹp để bước bình thường: {have} cm, một bước cần {need} cm."),
+        Code::Walk => l.pick("Too narrow around the legs for a normal step: {have} cm, and a step needs {need} cm.", "Quá hẹp quanh chân nên khó bước: {have} cm, một bước cần {need} cm."),
         Code::Hand => l.pick("The hand does not go through the cuff: {have} cm, and it needs {need} cm.", "Bàn tay không qua được cửa tay: {have} cm, cần {need} cm."),
         Code::Foot => l.pick("The foot does not go through the leg: {have} cm, and it needs {need} cm.", "Bàn chân không qua được ống quần: {have} cm, cần {need} cm."),
-        Code::HighSlit => l.pick("The slits go above the top of the thigh; wear something under it.", "Đường xẻ cao hơn đùi, nên mặc thêm bên trong."),
-        Code::WideCloth => l.pick("Each half is wider than a 1.5 m cloth, so it needs an extra seam.", "Mỗi nửa rộng hơn khổ vải 1,5 m, nên phải nối thêm một đường may."),
+        Code::HighSlit => l.pick("The slits go above the top of the thigh; wear something under it.", "Đường xẻ lên quá đùi, nên mặc thêm bên trong."),
+        Code::WideCloth => l.pick("Each half is wider than a 1.5 m cloth, so it needs an extra seam.", "Mỗi thân rộng hơn khổ vải 1,5 m, nên phải nối thêm một đường may."),
         Code::LongHem => l.pick("The hem almost touches the floor; try it with the shoes you will wear.", "Gấu gần chạm đất, nên thử cùng đôi giày sẽ đi."),
     };
     put(text, f.have, f.need)
@@ -133,8 +130,9 @@ pub fn explain_finding(f: &Finding, l: Lang) -> String {
 pub fn explain_change(c: &Change, l: Lang) -> String {
     let why = match c.because() {
         Code::Breathe => l.pick("so you can breathe", "để thở được"),
-        Code::WaistRoom => l.pick("so the waist closes", "để eo cài vừa"),
+        Code::WaistRoom => l.pick("so the waist closes", "để cài vừa eo"),
         Code::SitRoom => l.pick("so you can sit", "để ngồi được"),
+        Code::Collar => l.pick("so the collar closes", "để cài vừa cổ"),
         Code::Head => l.pick("so your head goes through", "để chui đầu qua được"),
         Code::GetIn => l.pick("so you can put it on", "để mặc vào được"),
         Code::Walk => l.pick("so you can walk", "để bước được"),
@@ -147,10 +145,11 @@ pub fn explain_change(c: &Change, l: Lang) -> String {
         Change::Knob { knob, from, to, .. } => {
             let up = to > from;
             match (knob, up) {
+                (Knob::Slit, true) if *from < 1.0 => l.pick("Added side slits", "Đã thêm đường xẻ tà"),
                 (Knob::Length, true) => l.pick("Made it longer", "Đã làm dài hơn"),
                 (Knob::Length, false) => l.pick("Made it shorter", "Đã làm ngắn hơn"),
                 (Knob::Fit, true) => l.pick("Loosened the fit", "Đã nới rộng ra"),
-                (Knob::Fit, false) => l.pick("Tightened the fit", "Đã bó lại"),
+                (Knob::Fit, false) => l.pick("Tightened the fit", "Đã làm ôm hơn"),
                 (Knob::Sleeve, true) => l.pick("Lengthened the sleeves", "Đã làm tay dài hơn"),
                 (Knob::Sleeve, false) => l.pick("Shortened the sleeves", "Đã làm tay ngắn hơn"),
                 (Knob::SleeveFlare, true) => l.pick("Widened the cuffs", "Đã nới cửa tay"),
@@ -193,7 +192,7 @@ mod tests {
         let found = check(&d, &b);
         let walk = found.iter().find(|f| f.code == Code::Walk).expect("too narrow to walk in");
         let said = explain_finding(walk, Lang::Vi);
-        assert!(said.contains(&format!("{:.0} cm", walk.need / 10.0)) && !said.contains('{'), "{said}");
+        assert!(said.contains(&format!("{:.0} cm", (walk.need / 10.0).ceil())) && !said.contains('{'), "{said}");
         let (_, changes) = repair(&d, &b, None);
         assert!(explain_change(&changes[0], Lang::Vi).ends_with("để bước được."));
         assert!(explain_change(&changes[0], Lang::En).ends_with("so you can walk."));

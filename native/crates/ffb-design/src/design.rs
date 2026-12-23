@@ -31,7 +31,7 @@ impl Kind {
     /// The knobs that change this garment, in the order a person would think of them.
     pub fn knobs(self) -> &'static [Knob] {
         match self {
-            Kind::Top => &[Knob::Length, Knob::Fit, Knob::Sleeve, Knob::SleeveFlare, Knob::NeckDepth, Knob::Waist, Knob::Flare],
+            Kind::Top => &[Knob::Length, Knob::Fit, Knob::Sleeve, Knob::SleeveFlare, Knob::NeckDepth, Knob::Waist, Knob::Flare, Knob::Slit],
             Kind::Dress => &[Knob::Length, Knob::Fit, Knob::Sleeve, Knob::SleeveFlare, Knob::NeckDepth, Knob::Waist, Knob::Flare, Knob::Slit],
             Kind::AoDai => &[Knob::Length, Knob::Fit, Knob::Sleeve, Knob::SleeveFlare, Knob::NeckDepth, Knob::Waist, Knob::Flare, Knob::Slit],
             Kind::Skirt => &[Knob::Length, Knob::Fit, Knob::Flare, Knob::Slit],
@@ -41,8 +41,8 @@ impl Kind {
 
     pub fn necks(self) -> &'static [Neck] {
         match self {
-            Kind::Top | Kind::Dress => &[Neck::Round, Neck::V, Neck::Boat, Neck::Square],
-            Kind::AoDai => &[Neck::Stand, Neck::Round, Neck::Boat],
+            Kind::Top | Kind::Dress => &[Neck::Round, Neck::V, Neck::Boat, Neck::Square, Neck::Stand],
+            Kind::AoDai => &[Neck::Stand, Neck::Round, Neck::Boat, Neck::V, Neck::Square],
             Kind::Skirt | Kind::Trousers => &[],
         }
     }

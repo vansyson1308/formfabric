@@ -47,6 +47,13 @@ impl Body {
         }
     }
 
+    /// Whether every number is one a person can have, so that nothing downstream meets a missing or absurd value.
+    pub fn sound(&self) -> bool {
+        let up = [0.0, self.y_knee, self.y_crotch, self.y_hip, self.y_waist, self.y_bust, self.y_shoulder, self.height, 2600.0];
+        let girths = [self.bust, self.waist, self.hip, self.neck, self.head, self.shoulder, self.arm, self.bicep, self.hand, self.thigh, self.calf];
+        up.windows(2).all(|w| w[0] < w[1]) && girths.iter().all(|g| (30.0..3000.0).contains(g))
+    }
+
     /// Girth of one leg at a height above the floor.
     pub fn leg(&self, y: f64) -> f64 {
         let knee = 0.5 * (self.thigh + self.calf) * 0.93;

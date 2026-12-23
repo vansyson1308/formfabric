@@ -1,8 +1,12 @@
 use crate::{repair, Body, Design, Kind, Neck};
 
-struct Dice(u64);
+pub(crate) struct Dice(u64);
 
 impl Dice {
+    pub fn new(seed: u64) -> Dice {
+        Dice(seed ^ 0x5EED_FA8B_1C00_0001)
+    }
+
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
@@ -11,7 +15,7 @@ impl Dice {
         z ^ (z >> 31)
     }
 
-    fn unit(&mut self) -> f64 {
+    pub fn unit(&mut self) -> f64 {
         (self.next() >> 11) as f64 / (1u64 << 53) as f64
     }
 }
@@ -51,7 +55,7 @@ const TRIES: usize = 160;
 pub fn ideas(from: &Design, b: &Body, count: usize, seed: u64, spread: f64) -> Vec<Design> {
     let kind: Kind = from.kind;
     let spread = spread.clamp(0.05, 1.0);
-    let mut dice = Dice(seed ^ 0x5EED_FA8B_1C00_0001);
+    let mut dice = Dice::new(seed);
     let mut pool: Vec<Design> = Vec::with_capacity(TRIES);
     for _ in 0..TRIES {
         let mut d = from.clone();

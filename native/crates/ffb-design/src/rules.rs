@@ -17,6 +17,7 @@ pub enum Code {
     Breathe,
     WaistRoom,
     SitRoom,
+    Collar,
     Head,
     GetIn,
     Walk,
@@ -33,6 +34,7 @@ impl Code {
             Code::Breathe => "breathe",
             Code::WaistRoom => "waist_room",
             Code::SitRoom => "sit_room",
+            Code::Collar => "collar",
             Code::Head => "head",
             Code::GetIn => "get_in",
             Code::Walk => "walk",
@@ -109,6 +111,12 @@ pub fn check(d: &Design, b: &Body) -> Vec<Finding> {
     let pull = 1.0 + PULL * d.stretch.clamp(0.0, 0.6);
     let mut out = Vec::new();
     girths(d, &c, b, &mut out);
+    if let Some(neck) = &c.neck {
+        let need = b.neck + 8.0;
+        if neck.edge < need {
+            out.push(Finding { code: Code::Collar, level: Level::Stop, have: neck.edge, need });
+        }
+    }
     if let (Some(neck), false) = (&c.neck, d.opening) {
         let need = b.head + 20.0;
         if neck.edge * pull < need {
@@ -159,12 +167,12 @@ fn cures(code: Code, kind: Kind) -> &'static [Knob] {
     match code {
         Code::Breathe | Code::SitRoom => &[Knob::Fit],
         Code::WaistRoom => &[Knob::Waist, Knob::Fit],
-        Code::Head => &[Knob::NeckDepth],
+        Code::Head | Code::Collar => &[Knob::NeckDepth],
         Code::GetIn => &[Knob::Waist, Knob::Fit],
         Code::Walk if kind == Kind::Top => &[Knob::Flare, Knob::Length],
         Code::Walk => &[Knob::Slit, Knob::Flare, Knob::Length],
-        Code::Hand => &[Knob::SleeveFlare],
-        Code::Foot => &[Knob::Flare],
+        Code::Hand => &[Knob::SleeveFlare, Knob::Sleeve],
+        Code::Foot => &[Knob::Flare, Knob::Length],
         Code::HighSlit | Code::WideCloth | Code::LongHem => &[],
     }
 }
@@ -174,57 +182,111 @@ const OPENING_COST: f64 = 30.0;
 /// What it costs to move the knob the person has just set: only when nothing else helps.
 const HELD_COST: f64 = 1000.0;
 
-/// The nearest garment that can be worn. Each step takes one finding that stops it and makes the smallest single
-/// change that clears it without adding another; `held` is the choice the person made last, moved only as a last resort.
+/// A garment near the design that can be worn, and what was changed to get there. Findings are cleared one at a time
+/// with the smallest single move that adds no other finding; then every change that turns out not to be needed is
+/// taken back, and the rest are brought as close to the design as they go. `held` is the choice the person made last,
+/// moved only when nothing else helps. A finding with no cure is left for `check` to report.
 pub fn repair(design: &Design, b: &Body, held: Option<Knob>) -> (Design, Vec<Change>) {
     let mut d = design.clone();
     if !d.kind.necks().is_empty() && !d.kind.necks().contains(&d.neck) {
         d.neck = d.kind.necks()[0];
     }
+    let blocked = stops(&d, b);
+    if blocked.is_empty() {
+        return (d, Vec::new());
+    }
+    let mut plans = vec![walk(&d, b, held)];
+    if !d.opening {
+        if let Some(why) = blocked.iter().map(|f| f.code).find(|c| matches!(c, Code::Head | Code::GetIn)) {
+            let mut open = d.clone();
+            open.opening = true;
+            let (next, mut changes) = walk(&open, b, held);
+            changes.insert(0, Change::Opening { because: why });
+            plans.push((next, changes));
+        }
+    }
+    let score = |p: &(Design, Vec<Change>)| (stops(&p.0, b).len(), p.1.iter().map(|c| cost(c, held)).sum::<f64>());
+    plans
+        .into_iter()
+        .map(|p| trim(&d, p, b))
+        .min_by(|x, y| {
+            let (x, y) = (score(x), score(y));
+            x.0.cmp(&y.0).then(x.1.total_cmp(&y.1))
+        })
+        .unwrap_or((d, Vec::new()))
+}
+
+fn cost(c: &Change, held: Option<Knob>) -> f64 {
+    match c {
+        Change::Opening { .. } => OPENING_COST,
+        Change::Knob { knob, from, to, .. } => (to - from).abs() + if held == Some(*knob) { HELD_COST } else { 0.0 },
+    }
+}
+
+fn walk(start: &Design, b: &Body, held: Option<Knob>) -> (Design, Vec<Change>) {
+    let mut d = start.clone();
     let mut changes: Vec<Change> = Vec::new();
-    for _ in 0..12 {
+    let mut hopeless: Vec<Code> = Vec::new();
+    for _ in 0..16 {
         let open = stops(&d, b);
-        let Some(first) = open.first().cloned() else { break };
+        let Some(first) = open.iter().find(|f| !hopeless.contains(&f.code)) else { break };
         let clears = |next: &Design| {
             let left = stops(next, b);
             !left.iter().any(|f| f.code == first.code) && left.iter().all(|f| open.iter().any(|o| o.code == f.code))
         };
         let mut best: Option<(f64, Design, Change)> = None;
-        let mut offer = |cost: f64, next: Design, change: Change| {
-            if best.as_ref().is_none_or(|x| cost < x.0) {
-                best = Some((cost, next, change));
-            }
-        };
         for knob in cures(first.code, d.kind).iter().copied().filter(|k| d.kind.knobs().contains(k)) {
             let from = d.get(knob);
-            for step in 1..=100 {
-                let mut found = false;
-                for to in [from.floor() + f64::from(step), from.ceil() - f64::from(step)] {
-                    if !(0.0..=100.0).contains(&to) {
-                        continue;
-                    }
-                    let next = d.clone().with(knob, to);
-                    if clears(&next) {
-                        offer((to - from).abs() + if held == Some(knob) { HELD_COST } else { 0.0 }, next, Change::Knob { because: first.code, knob, from, to });
-                        found = true;
-                        break;
-                    }
+            let near = (1..=100).flat_map(|step| [from.floor() + f64::from(step), from.ceil() - f64::from(step)]).filter(|to| (0.0..=100.0).contains(to));
+            if let Some(next) = near.map(|to| d.clone().with(knob, to)).find(|next| clears(next)) {
+                let change = Change::Knob { because: first.code, knob, from, to: next.get(knob) };
+                let price = cost(&change, held);
+                if best.as_ref().is_none_or(|x| price < x.0) {
+                    best = Some((price, next, change));
                 }
-                if found {
+            }
+        }
+        match best {
+            Some((_, next, change)) => {
+                d = next;
+                note(&mut changes, change);
+            }
+            None => hopeless.push(first.code),
+        }
+    }
+    (d, changes)
+}
+
+/// Takes back what is not needed: whole changes first, then as much of each knob's move as can go.
+fn trim(start: &Design, plan: (Design, Vec<Change>), b: &Body) -> (Design, Vec<Change>) {
+    let (mut d, mut changes) = plan;
+    let left = stops(&d, b).len();
+    let mut i = 0;
+    while i < changes.len() {
+        let mut back = d.clone();
+        match &changes[i] {
+            Change::Opening { .. } => back.opening = start.opening,
+            Change::Knob { knob, from, .. } => back.set(*knob, *from),
+        }
+        if stops(&back, b).len() <= left {
+            d = back;
+            changes.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    for c in changes.iter_mut() {
+        if let Change::Knob { knob, from, to, .. } = c {
+            let way = (*to - *from).signum();
+            while (*to - way - *from) * way > 0.0 {
+                let back = d.clone().with(*knob, *to - way);
+                if stops(&back, b).len() > left {
                     break;
                 }
+                d = back;
+                *to -= way;
             }
         }
-        if !d.opening && matches!(first.code, Code::Head | Code::GetIn) {
-            let mut next = d.clone();
-            next.opening = true;
-            if clears(&next) {
-                offer(OPENING_COST, next, Change::Opening { because: first.code });
-            }
-        }
-        let Some((_, next, change)) = best else { break };
-        d = next;
-        note(&mut changes, change);
     }
     (d, changes)
 }
@@ -246,6 +308,8 @@ fn note(changes: &mut Vec<Change>, change: Change) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ideas::Dice;
+    use crate::{Neck, KNOBS};
 
     fn people() -> Vec<Body> {
         vec![
@@ -254,12 +318,28 @@ mod tests {
             Body::from_tape(1680.0, 940.0, 800.0, 960.0, 380.0),
             Body::from_tape(1800.0, 1180.0, 1080.0, 1200.0, 430.0),
             Body::from_tape(1550.0, 1200.0, 1100.0, 1250.0, 390.0),
+            Body::from_tape(1600.0, 960.0, 1060.0, 980.0, 370.0),
         ]
+    }
+
+    fn any(dice: &mut Dice, kind: Kind) -> Design {
+        let mut d = Design::new(kind);
+        for k in kind.knobs() {
+            let u = dice.unit();
+            d.set(*k, if u < 0.2 { 0.0 } else if u > 0.8 { 100.0 } else { (100.0 * dice.unit()).round() });
+        }
+        d.stretch = [0.0, 0.0, 0.25, 0.5][(4.0 * dice.unit()) as usize];
+        d.opening = dice.unit() < 0.5;
+        if !kind.necks().is_empty() {
+            d.neck = kind.necks()[(kind.necks().len() as f64 * dice.unit()) as usize];
+        }
+        d
     }
 
     #[test]
     fn the_default_of_every_garment_can_be_worn_by_everybody() {
         for b in people() {
+            assert!(b.sound());
             for kind in Kind::ALL {
                 let (d, changes) = repair(&Design::new(kind), &b, None);
                 assert!(stops(&d, &b).is_empty(), "{kind:?} {b:?} {:?}", check(&d, &b));
@@ -270,54 +350,70 @@ mod tests {
 
     #[test]
     fn no_choice_of_knobs_leaves_a_garment_that_cannot_be_worn() {
-        let marks = [0.0, 33.0, 66.0, 100.0];
-        let mut tried = 0u32;
+        let mut dice = Dice::new(11);
         for b in people() {
             for kind in Kind::ALL {
-                let knobs = kind.knobs();
-                for code in 0..4usize.pow(knobs.len().min(6) as u32) {
-                    for stretch in [0.0, 0.25] {
-                        let mut d = Design::new(kind);
-                        d.stretch = stretch;
-                        d.opening = code % 3 != 0;
-                        if !kind.necks().is_empty() {
-                            d.neck = kind.necks()[code % kind.necks().len()];
+                for _ in 0..1500 {
+                    let d = any(&mut dice, kind);
+                    let (fixed, changes) = repair(&d, &b, None);
+                    assert!(stops(&fixed, &b).is_empty(), "{d:?}\n{fixed:?}\n{:?}", check(&fixed, &b));
+                    for c in &changes {
+                        let mut back = fixed.clone();
+                        match c {
+                            Change::Opening { .. } => back.opening = false,
+                            Change::Knob { knob, from, to, .. } => back.set(*knob, to - (to - from).signum()),
                         }
-                        let mut rest = code;
-                        for (i, k) in knobs.iter().enumerate() {
-                            d.set(*k, marks[(rest + i / 6) % 4]);
-                            rest /= 4;
-                        }
-                        let held = knobs[code % knobs.len()];
-                        let (fixed, _) = repair(&d, &b, Some(held));
-                        assert!(stops(&fixed, &b).is_empty(), "{d:?}\n{fixed:?}\n{:?}", check(&fixed, &b));
-                        tried += 1;
+                        assert!(!stops(&back, &b).is_empty(), "{c:?} goes further than it has to for {d:?}");
                     }
                 }
             }
         }
-        assert!(tried > 30_000, "{tried}");
     }
 
     #[test]
-    fn a_long_narrow_skirt_gets_a_slit_and_keeps_its_length() {
+    fn the_last_choice_moves_only_when_nothing_else_helps() {
+        let mut dice = Dice::new(5);
+        let b = Body::default();
+        let mut kept = 0;
+        for kind in Kind::ALL {
+            for _ in 0..600 {
+                let d = any(&mut dice, kind);
+                let held = kind.knobs()[(kind.knobs().len() as f64 * dice.unit()) as usize];
+                let (fixed, _) = repair(&d, &b, Some(held));
+                if fixed.get(held) == d.get(held) {
+                    kept += 1;
+                    continue;
+                }
+                let mut others = d.clone();
+                others.opening = true;
+                let cured = KNOBS.iter().filter(|k| **k != held && kind.knobs().contains(k)).any(|k| (0..=20).any(|v| stops(&others.clone().with(*k, 5.0 * f64::from(v)), &b).is_empty()));
+                assert!(!cured, "{held:?} moved in {d:?}");
+            }
+        }
+        assert!(kept > 2800, "{kept}");
+    }
+
+    #[test]
+    fn a_long_narrow_skirt_keeps_its_length_and_a_slit_would_do() {
         let b = Body::default();
         let d = Design::new(Kind::Skirt).with(Knob::Length, 80.0).with(Knob::Flare, 0.0).with(Knob::Fit, 10.0);
         assert!(check(&d, &b).iter().any(|f| f.code == Code::Walk));
-        let (fixed, changes) = repair(&d, &b, Some(Knob::Length));
+        assert!(!check(&d.clone().with(Knob::Slit, 60.0), &b).iter().any(|f| f.code == Code::Walk));
+        let (fixed, _) = repair(&d, &b, Some(Knob::Length));
         assert_eq!(fixed.get(Knob::Length), 80.0);
-        assert!(!changes.is_empty());
         assert!(stops(&fixed, &b).is_empty());
+        let (fixed, _) = repair(&d, &b, Some(Knob::Flare));
+        assert_eq!(fixed.get(Knob::Flare), 0.0);
     }
 
     #[test]
-    fn a_repair_is_the_smallest_one() {
+    fn a_zip_alone_is_enough_for_a_closed_woven_garment() {
         let b = Body::default();
-        let d = Design::new(Kind::Skirt).with(Knob::Length, 60.0).with(Knob::Flare, 0.0);
-        let (_, changes) = repair(&d, &b, None);
-        let [Change::Knob { knob, from, to, .. }] = changes.as_slice() else { panic!("{changes:?}") };
-        let back = d.clone().with(*knob, to - (to - from).signum());
-        assert!(!stops(&back, &b).is_empty(), "one step less would have done");
+        let mut d = Design::new(Kind::Dress).with(Knob::NeckDepth, 10.0).with(Knob::Fit, 15.0).with(Knob::Waist, 80.0).with(Knob::Flare, 60.0);
+        d.opening = false;
+        let (fixed, changes) = repair(&d, &b, None);
+        assert!(fixed.opening);
+        assert!(matches!(changes.as_slice(), [Change::Opening { .. }]), "{changes:?}");
     }
 
     #[test]
@@ -328,25 +424,38 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_woven_top_with_a_small_neck_does_not_pass_the_head() {
+    fn a_small_closed_neck_does_not_pass_the_head_and_a_zip_lets_it() {
         let b = Body::default();
         let mut d = Design::new(Kind::Top).with(Knob::NeckDepth, 0.0);
         d.stretch = 0.0;
         assert!(check(&d, &b).iter().any(|f| f.code == Code::Head));
         d.opening = true;
         assert!(!check(&d, &b).iter().any(|f| f.code == Code::Head));
-        d.opening = false;
-        let (fixed, _) = repair(&d, &b, None);
-        let edge = cut(&fixed, &b).neck.map_or(0.0, |n| n.edge);
-        assert!(fixed.opening || edge >= b.head);
     }
 
     #[test]
-    fn the_stride_rule_follows_the_triangle_of_the_legs() {
+    fn a_neck_goes_round_the_neck_and_stops_above_the_bust_line() {
+        for b in people() {
+            for neck in Neck::ALL {
+                for depth in [0.0, 50.0, 100.0] {
+                    let mut d = Design::new(Kind::Dress).with(Knob::NeckDepth, depth);
+                    d.neck = neck;
+                    let n = cut(&d, &b).neck.expect("a dress has a neck");
+                    assert!(n.edge >= b.neck + 8.0, "{neck:?} {depth} is {} on a neck of {}", n.edge, b.neck);
+                    assert!(b.y_shoulder - n.front_drop >= b.y_bust - 5.0, "{neck:?} {depth} on {b:?}");
+                    assert!(n.half_width < 0.5 * b.shoulder);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_pencil_skirt_below_the_knee_is_too_narrow_and_an_a_line_is_not() {
         let b = Body::default();
-        let floor = stride_girth(&b, 0.0);
-        assert!((floor - 2.0 * STEP * b.height - b.leg(0.0)).abs() < 1e-6);
-        assert!(stride_girth(&b, b.y_knee) < floor);
-        assert!((stride_girth(&b, b.y_hip) - b.leg(b.y_hip)).abs() < 1e-6);
+        let hem = |flare: f64| Design::new(Kind::Skirt).with(Knob::Length, 60.0).with(Knob::Fit, 10.0).with(Knob::Flare, flare);
+        let walk = |d: &Design| check(d, &b).iter().any(|f| f.code == Code::Walk);
+        assert!(walk(&hem(0.0)) && !walk(&hem(50.0)));
+        assert!(stride_girth(&b, 100.0) > stride_girth(&b, b.y_knee) && stride_girth(&b, b.y_knee) > b.leg(b.y_knee));
+        assert!((900.0..1150.0).contains(&stride_girth(&b, b.y_knee)), "{}", stride_girth(&b, b.y_knee));
     }
 }

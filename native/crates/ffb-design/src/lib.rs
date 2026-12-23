@@ -10,12 +10,14 @@ mod ideas;
 mod rules;
 mod say;
 mod sketch;
+mod spell;
 
 pub use body::Body;
-pub use brief::{fold, read, Reading, Wish};
+pub use brief::{read, Mark, Reading, Wish};
 pub use cut::{cut, length_for, Cut, NeckLine};
 pub use design::{Design, Kind, Knob, Neck, KNOBS};
 pub use ideas::ideas;
 pub use rules::{check, repair, Change, Code, Finding, Level};
 pub use say::{describe, explain_change, explain_finding, Lang};
 pub use sketch::{sketch, Role, Stroke};
+pub use spell::fold;
