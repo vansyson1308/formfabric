@@ -1,0 +1,31 @@
+name: probe
+on:
+  push:
+    branches: ['design/draft-garments']
+concurrency:
+  group: probe
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install && rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python3 setup/form3d.py
+      - name: Engine module
+        working-directory: native/crates/ffb-py
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+        run: |
+          python -m venv /tmp/venv && . /tmp/venv/bin/activate && pip install -q maturin
+          maturin develop --release
+      - run: . /tmp/venv/bin/activate && python .github/probe.py
