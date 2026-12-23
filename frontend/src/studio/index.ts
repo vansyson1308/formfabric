@@ -108,7 +108,8 @@ export class Studio {
     setText(this.part('title'), t('Design a garment'));
     this.root.setAttribute('aria-label', t('Design a garment'));
     const told = lang() === language() ? '' : 'en';
-    for (const name of ['kinds', 'knobs', 'necks', 'summary', 'changed', 'tips', 'colours']) this.part(name).lang = told;
+    for (const name of ['kinds', 'knobs', 'necks', 'summary', 'colours']) this.part(name).lang = told;
+    for (const list of this.root.querySelectorAll<HTMLElement>('.fs-stage ul')) list.lang = told;
     setText(this.part('stopped').firstElementChild, t('The engine is not running'));
     setText(q(this.root, '[data-a="again"]'), t('Try again'));
     setText(this.part('ask'), t('Say what you would like to wear'));

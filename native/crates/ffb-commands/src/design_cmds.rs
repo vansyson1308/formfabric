@@ -21,6 +21,7 @@ pub struct DesignState {
     made: Option<Made>,
 }
 
+#[derive(Debug)]
 struct Made {
     mark: u64,
     places: Vec<Option<ffb_pattern::Place3D>>,
