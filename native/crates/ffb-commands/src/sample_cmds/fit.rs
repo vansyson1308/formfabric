@@ -322,15 +322,14 @@ impl<'a> Fitter<'a> {
         let mut cap_x = Vec::new();
         let mut cap_y = Vec::new();
         let mut cap_f = Vec::new();
-        let total: f64 = sl.cap.windows(2).map(|w| d2(w[0], w[1])).sum();
-        let mut acc = 0.0;
+        let arc = |line: &[P2]| line.windows(2).map(|w| d2(w[0], w[1])).sum::<f64>();
+        let top = (0..sl.cap.len()).max_by(|i, j| sl.cap[*i][1].total_cmp(&sl.cap[*j][1])).unwrap_or(0);
+        let (ahead, behind) = (arc(&sl.cap[..=top]).max(1e-6), arc(&sl.cap[top..]).max(1e-6));
         for (i, c) in sl.cap.iter().enumerate() {
-            if i > 0 {
-                acc += d2(sl.cap[i - 1], *c);
-            }
             cap_x.push(c[0]);
             cap_y.push(c[1]);
-            cap_f.push(acc / total);
+            // The top of the cap meets the shoulder, halfway round the armhole.
+            cap_f.push(if i <= top { 0.5 * arc(&sl.cap[..=i]) / ahead } else { 0.5 + 0.5 * arc(&sl.cap[top..=i]) / behind });
         }
         let n = 160;
         let mut table = Vec::with_capacity(n + 1);

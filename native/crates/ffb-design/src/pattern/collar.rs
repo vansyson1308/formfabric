@@ -1,4 +1,4 @@
-use crate::{Cut, Neck, NeckLine};
+use crate::{Neck, NeckLine};
 
 use super::bodice::{front, NECK};
 use super::outline::{Outline, Pen, P};
@@ -16,10 +16,10 @@ fn blank(part: Part, outline: Outline, level: f64, half: f64, high: f64) -> Piec
 }
 
 /// Sews a stand collar, a shirt collar or a hood to the neck edge and gives that edge in the order it lies there.
-pub(crate) fn sew_on(c: &Cut, form: &dyn Form, n: &NeckLine, split: bool, level: f64, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) -> Vec<Span> {
+pub(crate) fn sew_on(form: &dyn Form, n: &NeckLine, split: bool, level: f64, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) -> Vec<Span> {
     match n.kind {
         Neck::Hood => {
-            hood(c, form, split, level, pieces, seams);
+            hood(form, split, level, pieces, seams);
             Vec::new()
         }
         Neck::Stand if !split => stand_open_behind(n.collar, level, pieces, seams),
@@ -89,22 +89,27 @@ fn fall(half: f64, level: f64) -> Piece {
 }
 
 /// A hood of two halves joined over the head from the forehead to the nape.
-fn hood(c: &Cut, form: &dyn Form, split: bool, level: f64, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
+fn hood(form: &dyn Form, split: bool, level: f64, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
     let b = form.body();
     let at = pieces.len();
     let (fore, back) = (pieces[0].outline.length("neck_r"), pieces[1].outline.length("neck_l"));
     let long = fore + back;
     let high = (b.height - b.y_shoulder) * 1.02 + 60.0;
     let deep = (0.43 * b.head).max(long * 0.96);
-    let _ = c;
-    // From the throat (x = 0) back to the nape; the crown is a quarter round.
-    let nape = [long, 18.0];
+    // From the throat (x = 0) back to the nape; the crown is a quarter round. The lower edge bends, so it is drawn a
+    // little shorter than the neck it is sewn to.
+    let lower = |f: f64, k: f64| Pen::at([0.0, 0.0]).curves("bottom_f", &[[[f / 3.0, -10.0], [f * 0.7, -8.0], [f, 0.0]]]).curves("bottom_b", &[[[f + k * 0.3, 4.0], [f + k * 0.7, 12.0], [f + k, 18.0]]]);
+    let (mut f, mut k) = (fore, back);
+    for _ in 0..4 {
+        let drawn = lower(f, k).done();
+        f *= fore / drawn.length("bottom_f");
+        k *= back / drawn.length("bottom_b");
+    }
+    let long = f + k;
     let r = 0.62 * deep;
-    let k = 0.552 * r;
-    let outline = Pen::at([0.0, 0.0])
-        .curves("bottom_f", &[[[fore / 3.0, -10.0], [fore * 0.7, -8.0], [fore, 0.0]]])
-        .curves("bottom_b", &[[[fore + back * 0.3, 4.0], [fore + back * 0.7, 12.0], nape]])
-        .curves("crown", &[[[long - 12.0, 0.25 * high], [deep, 0.35 * high], [deep, high - r]], [[deep, high - r + k], [deep - r + k, high], [deep - r, high]], [[(deep - r) * 0.6, high], [(deep - r) * 0.3, high - 2.0], [6.0, high - 12.0]]])
+    let bend = 0.552 * r;
+    let outline = lower(f, k)
+        .curves("crown", &[[[long - 12.0, 0.25 * high], [deep, 0.35 * high], [deep, high - r]], [[deep, high - r + bend], [deep - r + bend, high], [deep - r, high]], [[(deep - r) * 0.6, high], [(deep - r) * 0.3, high - 2.0], [6.0, high - 12.0]]])
         .line("face", [0.0, 0.0])
         .done();
     let piece = |side: i8, outline: Outline| Piece { part: Part::Hood, side, outline, level, widths: vec![(0.0, long), (high, deep)], fan: None, notches: vec![("bottom_f", 1.0)], creases: Vec::new(), pleat: None };

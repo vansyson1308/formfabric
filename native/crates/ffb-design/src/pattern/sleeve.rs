@@ -8,6 +8,17 @@ const CAP_EASE: f64 = 1.02;
 const UNDER: f64 = 25.0;
 const LEAST_RISE: f64 = 50.0;
 
+/// How far the top of a cap lies from its middle so that its front half is as much longer than its back half as the
+/// front armhole is longer than the back one.
+fn lean(half: f64, rise: f64, front: f64, back: f64) -> f64 {
+    let (mut low, mut high) = (-0.35 * half, 0.35 * half);
+    for _ in 0..40 {
+        let m = 0.5 * (low + high);
+        if cap_length(half + m, rise) * back < cap_length(half - m, rise) * front { low = m } else { high = m }
+    }
+    0.5 * (low + high)
+}
+
 /// Half a sleeve cap from the underarm up to the shoulder, for half a width and a height.
 fn cap(half: f64, rise: f64) -> [P; 4] {
     [[0.0, 0.0], [0.30 * half, 0.10 * rise], [0.55 * half, 0.98 * rise], [half, rise]]
@@ -64,9 +75,11 @@ pub(crate) fn set_in(c: &mut Cut, form: &dyn Form, split: bool, pieces: &mut Vec
         let (x, y) = (mid(ab, bc, 0.5), mid(bc, cd, 0.5));
         [[ab, x, mid(x, y, 0.5)], [y, cd, p[3]]]
     };
-    let from_left = cap(half, rise).map(|p| [p[0] - half, p[1]]);
-    let climb = halves(from_left.map(left));
-    let fall = halves([from_left[3], from_left[2], from_left[1], from_left[0]]);
+    let top = lean(half, rise, front, back);
+    let ahead = cap(half + top, rise).map(|p| [p[0] - half, p[1]]);
+    let behind = cap(half - top, rise).map(|p| [half - p[0], p[1]]);
+    let climb = halves(behind);
+    let fall = halves([ahead[3], ahead[2], ahead[1], ahead[0]]);
     pen = pen.curves("cap_b", &climb).curves("cap_f", &fall);
     let mut down: Vec<P> = elbow.into_iter().map(left).collect();
     down.push(left(foot));
@@ -94,6 +107,7 @@ pub(crate) fn set_in(c: &mut Cut, form: &dyn Form, split: bool, pieces: &mut Vec
     let half = 0.5 * band.girth;
     for (side, sleeve, names) in [(1, at, ["cuff left", "cuff closure left"]), (-1, at + 1, ["cuff right", "cuff closure right"])] {
         let outline = Pen::at([-half, -band.deep]).line("hem", [half, -band.deep]).line("end_r", [half, 0.0]).line("top", [-half, 0.0]).line("end_l", [-half, -band.deep]).done();
+        let outline = if side < 0 { outline.flipped() } else { outline };
         let i = pieces.len();
         pieces.push(Piece { part: Part::Cuff, side, outline, level: level - below, widths: vec![(-band.deep, half), (0.0, half)], fan: None, notches: vec![("top", 0.5)], creases: Vec::new(), pleat: None });
         seams.push(gathered(names[0], vec![whole(sleeve, "hem")], vec![whole(i, "top")], false));

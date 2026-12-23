@@ -289,6 +289,11 @@ pub(crate) fn draw(c: &mut Cut, form: &dyn Form, opens: Front) -> (Vec<Piece>, V
     let b = form.body();
     let n = c.neck.clone().unwrap_or(NeckLine { kind: Neck::Round, half_width: 70.0, front_drop: 80.0, back_drop: 20.0, edge: 0.0, collar: 0.0 });
     let split = opens != Front::Whole;
+    if let Some(band) = c.band.as_mut() {
+        let round = form.around(c.y_hem.max(b.y_hip)).max(form.around((c.y_hem + band.deep).max(b.y_hip)));
+        band.girth = band.girth.max(1.03 * round);
+        c.hem = c.hem.max(1.06 * band.girth);
+    }
     let deep = c.band.map_or(0.0, |x| x.deep);
     c.y_hem += deep;
     let f = frame(c, form, &n);
@@ -334,9 +339,9 @@ pub(crate) fn draw(c: &mut Cut, form: &dyn Form, opens: Front) -> (Vec<Piece>, V
     }
     if deep > 0.0 {
         c.y_hem -= deep;
-        lower::hem_band(c, form, split, &mut pieces, &mut seams);
+        lower::hem_band(c, split, &mut pieces, &mut seams);
     }
-    let rim = collar::sew_on(c, form, &n, split, f.neck[1] + f.y0, &mut pieces, &mut seams);
+    let rim = collar::sew_on(form, &n, split, f.neck[1] + f.y0, &mut pieces, &mut seams);
     (pieces, seams, rim)
 }
 

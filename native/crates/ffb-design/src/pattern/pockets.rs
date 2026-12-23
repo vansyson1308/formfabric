@@ -28,6 +28,7 @@ pub(crate) fn put_on(kind: Kind, pieces: &mut Vec<Piece>) -> Vec<Patch> {
     let mut out = Vec::new();
     let mut put = |pieces: &mut Vec<Piece>, on: usize, side: i8, at: P, outline: Outline, size: [f64; 2], sewn: Vec<&'static str>| {
         out.push(Patch { piece: pieces.len(), on, at, sewn });
+        let outline = if side < 0 { outline.flipped() } else { outline };
         pieces.push(piece(side, outline, front.level + at[1], size[1], size[0]));
     };
     match kind {

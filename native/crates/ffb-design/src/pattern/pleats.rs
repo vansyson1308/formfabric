@@ -76,6 +76,6 @@ pub(crate) fn skirt(c: &mut Cut, form: &dyn Form, size: f64) -> (Vec<Piece>, Vec
         }
     }
     seams.push(seam("waistband closure", vec![whole(2, "end_l")], vec![whole(2, "end_r")], false));
-    c.hem = 2.0 * pieces[0].outline.length("hem").max(0.0);
+    c.hem = pieces[..2].iter().map(|p| p.outline.length("hem")).sum();
     (pieces, seams)
 }

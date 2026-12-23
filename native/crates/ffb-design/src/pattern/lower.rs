@@ -197,9 +197,9 @@ pub(crate) fn legs_below(c: &mut Cut, form: &dyn Form, split: bool, pieces: &mut
 }
 
 /// A stretchy band under the hem of a top, in the same number of pieces as the body.
-pub(crate) fn hem_band(c: &Cut, form: &dyn Form, split: bool, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
+pub(crate) fn hem_band(c: &mut Cut, split: bool, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
     let Some(band) = c.band else { return };
-    let _ = form;
+    c.hem = band.girth;
     let half = 0.25 * band.girth;
     let level = c.y_hem + band.deep;
     let low = -band.deep;
