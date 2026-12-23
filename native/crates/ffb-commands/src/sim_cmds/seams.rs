@@ -29,7 +29,7 @@ pub(crate) fn inner_folds(panel: &Panel, mesh: &PanelMesh, start: u32) -> Vec<Fo
                     out.push(Fold {
                         edge: [start + w[0], start + w[1]],
                         opposite: [start + o[0], start + o[1]],
-                        angle: inner.fold_angle.to_radians() as f32,
+                        angle: (inner.fold_angle - 180.0).to_radians() as f32,
                         strength: inner.fold_strength as f32,
                         torsion: torsion as f32,
                     });

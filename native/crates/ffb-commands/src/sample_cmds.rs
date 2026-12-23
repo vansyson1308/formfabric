@@ -96,9 +96,10 @@ fn span_values(ids: &[u32], d: &Draft, refs: &[SpanRef]) -> Vec<Value> {
     let mut out = Vec::new();
     for r in refs {
         let Some((first, count)) = d.panels[r.panel].run(&r.run) else { continue };
-        match r.t {
-            Some((t0, t1)) => out.push(json!({"panel": ids[r.panel], "segment": first, "t0": t0, "t1": t1})),
-            None => {
+        match (r.t, r.segment) {
+            (_, Some(k)) => out.push(json!({"panel": ids[r.panel], "segment": first + k, "t0": 0.0, "t1": 1.0})),
+            (Some((t0, t1)), _) => out.push(json!({"panel": ids[r.panel], "segment": first, "t0": t0, "t1": t1})),
+            _ => {
                 for i in first..first + count {
                     out.push(json!({"panel": ids[r.panel], "segment": i, "t0": 0.0, "t1": 1.0}));
                 }

@@ -1,7 +1,8 @@
-use crate::Cut;
+use crate::{Cut, Kind};
 
 use super::outline::{mid, Outline, Pen, P};
-use super::{seam, whole, Form, Part, Piece, Seam, FRONT_SHARE};
+use super::bodice::{front_hem, front, SIDE};
+use super::{gathered, part_of, seam, whole, Form, Part, Piece, Seam, FRONT_SHARE};
 
 const BAND: f64 = 36.0;
 const BACK_RISE: f64 = 22.0;
@@ -150,6 +151,8 @@ fn skirt_pieces(c: &mut Cut, form: &dyn Form, level: f64, top: f64) -> [Piece; 2
         widths: widths.clone(),
         fan: shape.radius,
         notches: vec![("top_r", 1.0)],
+        creases: Vec::new(),
+        pleat: None,
     });
     let hip = |p: &Piece| p.half_at(b.y_hip);
     if let (Some(front), Some(back)) = (hip(&pieces[0]), hip(&pieces[1])) {
@@ -163,30 +166,142 @@ fn sides(front: usize, back: usize, names: [&'static str; 2]) -> [Seam; 2] {
 }
 
 /// Adds the skirt of a dress under the waist of pieces 0 and 1.
-pub(crate) fn below_waist(c: &mut Cut, form: &dyn Form, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
+pub(crate) fn below_waist(c: &mut Cut, form: &dyn Form, split: bool, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
     let n = pieces.len();
-    let top = (pieces[0].outline.length("hem") + pieces[1].outline.length("hem")) / 4.0;
+    let fore = front_hem(split);
+    let top = (fore.iter().map(|s| pieces[s.piece].outline.length(s.edge)).sum::<f64>() + pieces[1].outline.length("hem")) / 4.0;
     pieces.extend(skirt_pieces(c, form, form.body().y_waist, top));
     seams.extend(sides(n, n + 1, ["skirt side left", "skirt side right"]));
-    for (name, upper, lower) in [("waist front", 0, n), ("waist back", 1, n + 1)] {
-        seams.push(seam(name, vec![whole(lower, "top_r"), whole(lower, "top_l")], vec![whole(upper, "hem")], true));
+    for (name, upper, lower) in [("waist front", fore, n), ("waist back", vec![whole(1, "hem")], n + 1)] {
+        seams.push(seam(name, vec![whole(lower, "top_r"), whole(lower, "top_l")], upper, true));
     }
+}
+
+/// Adds the legs of a jumpsuit under the waist of the bodice.
+pub(crate) fn legs_below(c: &mut Cut, form: &dyn Form, split: bool, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
+    let n = pieces.len();
+    let hems = [front_hem(split).iter().map(|s| pieces[s.piece].outline.length(s.edge)).sum::<f64>(), pieces[1].outline.length("hem")];
+    let (legs, joins) = legs(c, form, Some(hems.map(|h| 0.5 * h)));
+    pieces.extend(legs);
+    seams.extend(joins.into_iter().map(|s| {
+        let on = |v: Vec<super::Span>| v.into_iter().map(|x| super::Span { piece: x.piece + n, ..x }).collect();
+        Seam { a: on(s.a), b: on(s.b), ..s }
+    }));
+    // The hem of a piece across the middle has a joint there, and one half of it belongs to each leg.
+    let half = |piece: usize, left: bool| if split && piece == 0 { front(true, left, ["hem", "hem"]) } else { part_of(piece, "hem", usize::from(left)) };
+    let back = |left: bool| part_of(1, "hem", usize::from(!left));
+    seams.push(seam("waist front left", vec![whole(n, "waist")], vec![half(0, true)], true));
+    seams.push(seam("waist front right", vec![whole(n + 1, "waist")], vec![half(0, false)], true));
+    seams.push(seam("waist back left", vec![whole(n + 2, "waist")], vec![back(true)], true));
+    seams.push(seam("waist back right", vec![whole(n + 3, "waist")], vec![back(false)], true));
+}
+
+/// A stretchy band under the hem of a top, in the same number of pieces as the body.
+pub(crate) fn hem_band(c: &Cut, form: &dyn Form, split: bool, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
+    let Some(band) = c.band else { return };
+    let _ = form;
+    let half = 0.25 * band.girth;
+    let level = c.y_hem + band.deep;
+    let low = -band.deep;
+    let at = pieces.len();
+    let piece = |part: Part, side: i8, outline: Outline| Piece { part, side, outline, level, widths: vec![(low, half), (0.0, half)], fan: None, notches: Vec::new(), creases: Vec::new(), pleat: None };
+    let full = || Pen::at([-half, low]).line("hem", [half, low]).line("side_r", [half, 0.0]).line("top", [-half, 0.0]).line("side_l", [-half, low]).done();
+    let back = at + usize::from(split) + 1;
+    if split {
+        let left = Pen::at([0.0, low]).line("hem", [half, low]).line("side_r", [half, 0.0]).line("top", [0.0, 0.0]).line("front", [0.0, low]).done();
+        pieces.push(piece(Part::BandFront, 1, left.clone()));
+        pieces.push(piece(Part::BandFront, -1, left.flipped()));
+        seams.push(gathered("band front left", vec![whole(0, "hem")], vec![whole(at, "top")], true));
+        seams.push(gathered("band front right", vec![whole(2, "hem")], vec![whole(at + 1, "top")], true));
+        seams.push(seam("band closing", vec![whole(at, "front")], vec![whole(at + 1, "front")], true));
+        seams.push(seam("band side right", vec![whole(at + 1, "side_r")], vec![whole(back, "side_r")], true));
+    } else {
+        pieces.push(piece(Part::BandFront, 0, full()));
+        seams.push(gathered("band front", vec![whole(0, "hem")], vec![whole(at, "top")], true));
+        seams.push(seam("band side right", vec![whole(at, SIDE[1])], vec![whole(back, "side_r")], true));
+    }
+    pieces.push(piece(Part::BandBack, 0, full()));
+    seams.push(gathered("band back", vec![whole(1, "hem")], vec![whole(back, "top")], true));
+    seams.push(seam("band side left", vec![whole(at, "side_r")], vec![whole(back, "side_l")], true));
+}
+
+/// The height of the top of a waistband above the floor.
+pub(crate) fn band_top(form: &dyn Form) -> f64 {
+    form.body().y_waist + 0.5 * BAND
+}
+
+pub(crate) const BAND_DEEP: f64 = BAND;
+
+/// Makes the waist long enough for the body at both edges of its band.
+pub(crate) fn fit_band(c: &mut Cut, form: &dyn Form) {
+    let y = band_top(form);
+    c.waist = c.waist.max(form.around(y - BAND) + 8.0).max(form.around(y) + 8.0);
+}
+
+/// A straight band across the waist that closes at the centre back, its lower edge in three parts: the back at the
+/// wearer's right, the front, and the back at the left.
+pub(crate) fn waistband(c: &Cut, form: &dyn Form) -> Piece {
+    let half = 0.5 * c.waist;
+    let front = c.waist / 4.0 + FRONT_SHARE;
+    let outline = Pen::at([-half, -BAND]).line("bottom_r", [-front, -BAND]).line("bottom", [front, -BAND]).line("bottom_l", [half, -BAND]).line("end_l", [half, 0.0]).line("top", [-half, 0.0]).line("end_r", [-half, -BAND]).done();
+    Piece { part: Part::Waistband, side: 0, outline, level: band_top(form), widths: vec![(-BAND, half), (0.0, half)], fan: None, notches: vec![("bottom", 0.0), ("bottom", 0.5), ("bottom", 1.0)], creases: Vec::new(), pleat: None }
+}
+
+pub(crate) fn sew_waistband(front: usize, back: usize, band: usize) -> [Seam; 4] {
+    [
+        seam("waistband front", vec![whole(front, "top_r"), whole(front, "top_l")], vec![whole(band, "bottom")], true),
+        seam("waistband back right", vec![whole(back, "top_r")], vec![whole(band, "bottom_r")], true),
+        seam("waistband back left", vec![whole(back, "top_l")], vec![whole(band, "bottom_l")], true),
+        seam("waistband closure", vec![whole(band, "end_l")], vec![whole(band, "end_r")], false),
+    ]
 }
 
 /// A skirt hangs from a straight band across the waist, long enough for the body at both its edges.
 pub(crate) fn skirt(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
-    let y_band = form.body().y_waist + 0.5 * BAND;
-    c.waist = c.waist.max(form.around(y_band - BAND) + 8.0).max(form.around(y_band) + 8.0);
-    let mut pieces: Vec<Piece> = skirt_pieces(c, form, y_band - BAND, c.waist / 4.0).into();
-    let half = 0.5 * c.waist;
-    let front = c.waist / 4.0 + FRONT_SHARE;
-    let outline = Pen::at([-half, -BAND]).line("bottom_r", [-front, -BAND]).line("bottom", [front, -BAND]).line("bottom_l", [half, -BAND]).line("end_l", [half, 0.0]).line("top", [-half, 0.0]).line("end_r", [-half, -BAND]).done();
-    pieces.push(Piece { part: Part::Waistband, side: 0, outline, level: y_band, widths: vec![(-BAND, half), (0.0, half)], fan: None, notches: vec![("bottom", 0.0), ("bottom", 0.5), ("bottom", 1.0)] });
+    fit_band(c, form);
+    let mut pieces: Vec<Piece> = skirt_pieces(c, form, band_top(form) - BAND, c.waist / 4.0).into();
+    pieces.push(waistband(c, form));
     let mut seams: Vec<Seam> = sides(0, 1, ["side left", "side right"]).into();
-    seams.push(seam("waistband front", vec![whole(0, "top_r"), whole(0, "top_l")], vec![whole(2, "bottom")], true));
-    seams.push(seam("waistband back right", vec![whole(1, "top_r")], vec![whole(2, "bottom_r")], true));
-    seams.push(seam("waistband back left", vec![whole(1, "top_l")], vec![whole(2, "bottom_l")], true));
-    seams.push(seam("waistband closure", vec![whole(2, "end_l")], vec![whole(2, "end_r")], false));
+    seams.extend(sew_waistband(0, 1, 2));
+    (pieces, seams)
+}
+
+/// The height share of each tier of a tiered skirt, from the waist down.
+const TIERS: [f64; 3] = [0.36, 0.32, 0.32];
+
+/// Three tiers under a waistband. Each tier is part of a ring, sewn along its inner edge to the hem of the one above,
+/// so that it falls in waves without being gathered.
+pub(crate) fn tiers(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
+    fit_band(c, form);
+    let level = band_top(form) - BAND;
+    let deep = level - c.y_hem;
+    // How far the whole skirt opens is shared so that each tier turns a little more than the one above.
+    let open = (c.hem - c.hip).max(0.0);
+    let asked = (c.y_hem, c.hem);
+    c.y_hem = level - TIERS[0] * deep;
+    c.hem = c.girth_at_hem(form.body(), open * 0.3);
+    let mut pieces: Vec<Piece> = skirt_pieces(c, form, level, c.waist / 4.0).into();
+    let mut seams: Vec<Seam> = sides(0, 1, ["side left", "side right"]).into();
+    for (k, names) in [(1, [["tier side left", "tier side right"], ["tier front", "tier back"]]), (2, [["low tier side left", "low tier side right"], ["low tier front", "low tier back"]])] {
+        let (from, drop) = (c.y_hem, TIERS[k] * deep);
+        let n = pieces.len();
+        let above = [pieces[n - 2].outline.length("hem"), pieces[n - 1].outline.length("hem")];
+        let top = (above[0] + above[1]) / 4.0;
+        c.hem = 4.0 * top + open * 0.62 + 0.9 * drop;
+        c.y_hem = from - drop;
+        let shape = Skirt { depths: vec![[top, 0.0], [c.hem / 4.0, drop]], radius: Some((top * drop / (c.hem / 4.0 - top)).max(top / 1.5)) };
+        for (part, share) in [(Part::TierFront, above[0]), (Part::TierBack, above[1])] {
+            pieces.push(Piece { part, side: 0, outline: shape.outline(0.5 * share - top, None), level: from, widths: vec![(-drop, c.hem / 4.0), (0.0, top)], fan: shape.radius, notches: vec![("top_r", 1.0)], creases: Vec::new(), pleat: None });
+        }
+        seams.extend(sides(n, n + 1, names[0]));
+        for (i, name) in names[1].iter().enumerate() {
+            seams.push(seam(name, vec![whole(n + i, "top_r"), whole(n + i, "top_l")], vec![whole(n - 2 + i, "hem")], true));
+        }
+    }
+    c.y_hem = asked.0;
+    let band = pieces.len();
+    pieces.push(waistband(c, form));
+    seams.extend(sew_waistband(0, 1, band));
     (pieces, seams)
 }
 
@@ -230,26 +345,70 @@ fn crotch_room(c: &Cut, hip: f64) -> f64 {
 }
 
 pub(crate) fn trousers(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
+    let (mut pieces, mut seams) = legs(c, form, None);
+    if c.kind != Kind::Joggers {
+        return (pieces, seams);
+    }
+    let half = 0.5 * c.waist;
+    let at = pieces.len();
+    let quarter = 0.5 * half;
+    // Drawn as long as the elastic it holds; the wider legs are gathered into it.
+    let outline = Pen::at([-half, -BAND])
+        .line("bottom_br", [-quarter, -BAND])
+        .line("bottom_fr", [0.0, -BAND])
+        .line("bottom_fl", [quarter, -BAND])
+        .line("bottom_bl", [half, -BAND])
+        .line("end_l", [half, 0.0])
+        .line("top", [-half, 0.0])
+        .line("end_r", [-half, -BAND])
+        .done();
+    let level = form.body().y_waist - 4.0 + BAND;
+    pieces.push(Piece { part: Part::Waistband, side: 0, outline, level, widths: vec![(-BAND, half), (0.0, half)], fan: None, notches: vec![("bottom_fl", 0.0), ("bottom_fl", 1.0), ("bottom_fr", 0.0)], creases: Vec::new(), pleat: None });
+    for (name, leg, edge) in [("waistband front left", 0, "bottom_fl"), ("waistband front right", 1, "bottom_fr"), ("waistband back left", 2, "bottom_bl"), ("waistband back right", 3, "bottom_br")] {
+        seams.push(gathered(name, vec![whole(leg, "waist")], vec![whole(at, edge)], true));
+    }
+    seams.push(seam("waistband closure", vec![whole(at, "end_l")], vec![whole(at, "end_r")], false));
+    let Some(cuff) = c.cuff else { return (pieces, seams) };
+    let wide = 0.5 * cuff.girth;
+    let low = pieces[0].outline.trace("hem")[0][1];
+    for (side, front, back, names) in [(1, 0, 2, ["ankle left", "ankle closure left"]), (-1, 1, 3, ["ankle right", "ankle closure right"])] {
+        let outline = Pen::at([-wide, -cuff.deep]).line("hem", [wide, -cuff.deep]).line("end_r", [wide, 0.0]).line("top_b", [0.0, 0.0]).line("top_f", [-wide, 0.0]).line("end_l", [-wide, -cuff.deep]).done();
+        let outline = if side < 0 { outline.flipped() } else { outline };
+        let i = pieces.len();
+        pieces.push(Piece { part: Part::LegCuff, side, outline, level: pieces[0].level + low, widths: vec![(-cuff.deep, wide), (0.0, wide)], fan: None, notches: vec![("top_b", 1.0)], creases: Vec::new(), pleat: None });
+        let (a, b) = if side > 0 { (vec![whole(front, "hem"), whole(back, "hem")], vec![whole(i, "top_b"), whole(i, "top_f")]) } else { (vec![whole(back, "hem"), whole(front, "hem")], vec![whole(i, "top_f"), whole(i, "top_b")]) };
+        seams.push(gathered(names[0], a, b, false));
+        seams.push(seam(names[1], vec![whole(i, "end_l")], vec![whole(i, "end_r")], false));
+    }
+    c.y_hem -= cuff.deep;
+    (pieces, seams)
+}
+
+/// The four leg pieces. `waists` gives half the front and half the back edge they are sewn to, when it is not a band.
+fn legs(c: &mut Cut, form: &dyn Form, waists: Option<[f64; 2]>) -> (Vec<Piece>, Vec<Seam>) {
     let b = form.body();
-    let level = b.y_waist - 4.0;
+    let level = if waists.is_some() { b.y_waist } else { b.y_waist - 4.0 };
+    let cuff = c.cuff.map_or(0.0, |x| if c.kind == Kind::Joggers { x.deep } else { 0.0 });
+    let floor = c.y_hem + cuff;
     let hip = c.hip / 4.0;
     let fork = (c.thigh - 2.0 * hip).clamp(0.09 * b.hip, 0.24 * b.hip);
-    let y_fork = b.y_crotch - crotch_room(c, b.hip) - level;
+    // A garment that hangs from the shoulders needs more length to bend and sit in.
+    let y_fork = b.y_crotch - crotch_room(c, b.hip) - if waists.is_some() { 18.0 } else { 0.0 } - level;
     let mut share = 0.34;
     let leg = |share: f64, back: bool| Leg {
-        waist: c.waist / 4.0,
+        waist: waists.map_or(c.waist_cut / 4.0, |w| w[usize::from(back)]),
         hip,
         fork: fork * if back { 1.0 - share } else { share },
-        raise: if back { BACK_RISE } else { 0.0 },
+        raise: if back && waists.is_none() { BACK_RISE } else { 0.0 },
         y_hip: (b.y_hip - level).min(-80.0),
         y_fork,
         y_side: y_fork,
-        y_hem: c.y_hem - level,
+        y_hem: floor - level,
         hem: 0.5 * c.leg_hem + if back { 8.0 } else { -8.0 },
         foot: 0.5 * hip - 0.25 * fork + 0.25 * c.leg_hem,
     };
     let across = |l: &Leg| l.foot - l.hem + l.fork;
-    let drop = (y_fork - (c.y_hem - level)).max(LEAST_INSEAM);
+    let drop = (y_fork - (floor - level)).max(LEAST_INSEAM);
     let longer = |share: f64| across(&leg(share, true)).powi(2) - across(&leg(share, false)).powi(2);
     while share < 0.6 && longer(share) > drop.powi(2) - (drop - BACK_LOWER.min(0.5 * drop)).powi(2) {
         share += 0.01;
@@ -263,7 +422,7 @@ pub(crate) fn trousers(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) 
         leg.y_fork = y_hem + (inseam.powi(2) - across(&leg).powi(2)).sqrt();
         let drawn = leg.outline();
         let outline = if (side < 0) != back { drawn.flipped() } else { drawn };
-        Piece { part: if back { Part::LegBack } else { Part::LegFront }, side, outline, level, widths: widths.clone(), fan: None, notches: vec![("side", 0.5)] }
+        Piece { part: if back { Part::LegBack } else { Part::LegFront }, side, outline, level, widths: widths.clone(), fan: None, notches: vec![("side", 0.5)], creases: Vec::new(), pleat: None }
     };
     let pieces = vec![piece(false, 1), piece(false, -1), piece(true, 1), piece(true, -1)];
     let pair = |name: &'static str, edge: &'static str, a: usize, b: usize| seam(name, vec![whole(a, edge)], vec![whole(b, edge)], false);

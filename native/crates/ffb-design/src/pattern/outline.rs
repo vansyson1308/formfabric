@@ -72,6 +72,12 @@ impl Outline {
         length(&self.trace(name))
     }
 
+    /// The length of an edge or of one segment of it.
+    pub fn length_of(&self, name: &str, segment: Option<usize>) -> f64 {
+        let line = self.trace(name);
+        segment.map_or_else(|| length(&line), |k| length(&line[(16 * k).min(line.len() - 1)..(16 * k + 17).min(line.len())]))
+    }
+
     /// The whole outline as points, without repeating the first.
     pub fn line(&self) -> Vec<P> {
         (0..self.nodes.len()).flat_map(|s| (0..16).map(move |k| (s, k))).map(|(s, k)| bezier(self.segment(s), f64::from(k) / 16.0)).collect()

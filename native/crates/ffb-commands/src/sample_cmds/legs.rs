@@ -85,6 +85,15 @@ pub fn place(info: &Info, p: &PanelDraft, leg: &Leg, q: P2) -> [f64; 3] {
     [limb[0] + (torso[0] - limb[0]) * t, y, limb[1] + (torso[1] - limb[1]) * t]
 }
 
+/// Where a point of a band round one ankle goes: `share` runs from the inseam over the front and the outer side.
+pub fn round(info: &Info, sign: f64, y: f64, girth: f64, share: f64) -> [f64; 3] {
+    let bare = info.leg_ring(sign, y);
+    let around: f64 = (0..RING_N).map(|k| dist2(bare[k], bare[(k + 1) % RING_N])).sum();
+    let pts = info.leg_ring_pts(sign, y, ((girth - around) / std::f64::consts::TAU).clamp(2.0, 60.0));
+    let p = along(&pts, -0.25 * sign, 0.75 * sign, share);
+    [p[0], y, p[1]]
+}
+
 struct Cut {
     waist: f64,
     hip: f64,
@@ -177,5 +186,5 @@ pub fn draft(info: &Info, long: bool) -> Draft {
         pair("centre back", "rise", 2, 3),
     ];
     let report = json!({"waist": w, "hip": h, "thigh": thigh, "leg_girth": 2.0 * hip + forks, "hem": hem, "hem_y": hem_y, "crotch_y": crotch, "waist_y": y0});
-    Draft { title: if long { "Straight Trousers".into() } else { "Shorts".into() }, panels, seams, report, circles: false, even: false }
+    Draft { title: if long { "Straight Trousers".into() } else { "Shorts".into() }, panels, seams, report, circles: false, even: false, rim: Vec::new(), tacks: Vec::new() }
 }
