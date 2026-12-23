@@ -140,7 +140,7 @@ fn the_pattern_has_the_finished_sizes_the_cut_promises() {
                 let thigh = 0.5 * c.hip + fork(front) + fork(back);
                 assert!(thigh >= 0.975 * c.thigh.min(0.5 * c.hip + 0.24 * b.hip) && thigh > b.thigh * (1.0 - 0.35 * d.stretch), "the thigh is {thigh:.0} in {d:?} on {b:?}");
                 let low = front.outline.line().iter().map(|q| q[1]).fold(f64::MAX, f64::min);
-                assert!((front.level + low - c.y_hem).abs() < 0.5, "the hem of {d:?}");
+                assert!((front.level + low - c.y_hem - if d.kind == Kind::Joggers { 60.0 } else { 0.0 }).abs() < 0.5, "the hem of {d:?}");
             }
             Kind::Skirt => {
                 close(piece(&p, Part::Waistband).outline.length("top"), c.waist, "the waistband");
@@ -169,7 +169,7 @@ fn the_pattern_has_the_finished_sizes_the_cut_promises() {
             let s = p.pieces.iter().find(|x| x.part == Part::Sleeve).expect("a sleeve");
             close(s.outline.length("hem"), c.sleeve_hem, "the sleeve hem");
             let along: Vec<f64> = s.outline.line().iter().map(|q| q[1]).collect();
-            close(along.iter().copied().fold(f64::MIN, f64::max) - along.iter().copied().fold(f64::MAX, f64::min), c.sleeve, "the sleeve");
+            close(along.iter().copied().fold(f64::MIN, f64::max) - along.iter().copied().fold(f64::MAX, f64::min), c.sleeve - c.cuff.map_or(0.0, |x| x.deep), "the sleeve");
             let asked = cut(&d, &b).sleeve;
             assert!(c.sleeve < asked + 1.0 || (asked < 75.0 && c.sleeve < 76.0), "a sleeve of {:.0} instead of {asked:.0} in {d:?}", c.sleeve);
         }
