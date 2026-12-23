@@ -166,7 +166,8 @@ fn blank(s: &Session, a: &Value) -> Result<ffb_pattern::Garment, CommandError> {
     }
     let at = g.fabrics.iter().position(|f| Some(f.id) == g.default_fabric).unwrap_or(0);
     if let Some(id) = a.get("cloth").and_then(Value::as_str) {
-        let preset = presets::all().iter().find(|p| p.id == id).ok_or_else(|| bad(format!("no fabric preset named {id}")))?;
+        let all = presets::all();
+        let preset = all.iter().find(|p| p.id == id).ok_or_else(|| bad(format!("no fabric preset named {id}")))?;
         let colour = g.fabrics[at].look.front.color;
         let same = g.fabrics[at].preset.as_deref() == Some(id);
         if !same {
