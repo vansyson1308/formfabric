@@ -676,7 +676,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. The project remembers the design, so design.preview and design.read can go on from it.",
+   "description": "Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. A body of the library that has not been posed takes the fitting pose, with its elbows nearly straight, so that sleeves hang without folds. The project remembers the design, so design.preview and design.read can go on from it.",
    "group": "pattern",
    "id": "design.make",
    "inputSchema": {
@@ -9602,7 +9602,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Pose a body with linear blend skinning: a named pose (rest, A, T) or joint rotations as quaternions [x, y, z, w], {euler: degrees} or {axis, angle}, applied on top of the rest pose. Joints given alone merge into the current pose; replace clears it first. reach moves a hand or foot to a point with two-bone IK (the elbow or knee bends toward pole, else keeps its bend) or turns the head toward a point; body.joints lists the handles. mirror copies one side's pose onto the other. Applied in the order name, joints, reach, mirror. One undo step; wrap a mouse drag in pattern.begin_drag and pattern.end_drag.",
+   "description": "Pose a body with linear blend skinning: a named pose (rest, A, T, or fitting: the rest pose with nearly straight elbows) or joint rotations as quaternions [x, y, z, w], {euler: degrees} or {axis, angle}, applied on top of the rest pose. Joints given alone merge into the current pose; replace clears it first. reach moves a hand or foot to a point with two-bone IK (the elbow or knee bends toward pole, else keeps its bend) or turns the head toward a point; body.joints lists the handles. mirror copies one side's pose onto the other. Applied in the order name, joints, reach, mirror. One undo step; wrap a mouse drag in pattern.begin_drag and pattern.end_drag.",
    "group": "body",
    "id": "body.pose",
    "inputSchema": {
@@ -9624,7 +9624,7 @@
       "type": "string"
      },
      "name": {
-      "description": "rest, A or T.",
+      "description": "rest, A, T or fitting.",
       "type": "string"
      },
      "reach": {

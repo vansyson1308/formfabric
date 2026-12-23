@@ -114,6 +114,13 @@ impl AnyStepper {
         both!(self, s => s.scale_links(factor))
     }
 
+    /// Bending stiffness is fixed in the buffers of the GPU solver, so only the CPU solver changes it.
+    pub fn scale_bends(&mut self, factor: f64) {
+        if let AnyStepper::Cpu(s) = self {
+            s.scale_bends(factor);
+        }
+    }
+
     pub fn link_count(&self) -> usize {
         both!(self, s => s.link_count())
     }

@@ -38,6 +38,9 @@ pub(crate) struct Core {
     /// Frames left in which a garment with welded seams starts from rest, so that cloth laid on a little stretched
     /// does not spring off.
     easing: u32,
+    /// Whether the garment starts stiff and softens, and how many frames of that are over.
+    press: bool,
+    pressed: u32,
     pub close_total: u32,
     pub want_gpu: bool,
     pub device_note: String,
@@ -47,6 +50,14 @@ pub(crate) struct Core {
 }
 
 const EASE_FRAMES: u32 = 15;
+const PRESS: f64 = 300.0;
+const PRESS_FRAMES: u32 = 20;
+
+/// How many times stiffer than its cloth a pressed garment is in a frame: held stiff first, then softened evenly.
+fn pressing(frame: u32) -> f64 {
+    let left = 1.0 - f64::from(frame.saturating_sub(PRESS_FRAMES)) / f64::from(PRESS_FRAMES);
+    PRESS.powf(left.max(0.0))
+}
 
 #[derive(Default)]
 pub(crate) struct Pulse {
@@ -112,7 +123,7 @@ impl Core {
 
     fn install_inner(&mut self, assembled: Assembled, keep: bool) {
         self.sync_params();
-        let Assembled { mut cloth, slices, colliders, extras, welds } = assembled;
+        let Assembled { mut cloth, slices, colliders, extras, welds, press } = assembled;
         self.welds = welds;
         let colliders = if keep { self.colliders.clone() } else { colliders };
         let mut start = cloth.clone();
@@ -143,6 +154,8 @@ impl Core {
         self.close_total = 0;
         self.closing_over = keep;
         self.easing = 0;
+        self.press = press;
+        self.pressed = if keep { 2 * PRESS_FRAMES } else { 0 };
     }
 
     pub fn reset(&mut self) {
@@ -164,6 +177,7 @@ impl Core {
         self.close_total = 0;
         self.closing_over = false;
         self.easing = 0;
+        self.pressed = 0;
     }
 
     pub fn step_frames(&mut self, n: u32) -> Stats {
@@ -194,6 +208,10 @@ impl Core {
             } else if self.wind_on {
                 adapter::set_external(stepper, &[]);
                 self.wind_on = false;
+            }
+            if self.press && self.pressed <= 2 * PRESS_FRAMES {
+                stepper.scale_bends(pressing(self.pressed));
+                self.pressed += 1;
             }
             last = stepper.step();
             if !self.closing_over {

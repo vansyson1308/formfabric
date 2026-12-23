@@ -49,6 +49,7 @@ pub struct Solver {
     pub(crate) neu: Option<Box<crate::neural::State>>,
     pub(crate) neu_error: Option<String>,
     link_base: Vec<f64>,
+    bend_scale: f64,
     pub(crate) seam_held: Vec<bool>,
     vprof: [f64; 6],
     pre_buf: Vec<DVec3>,
@@ -193,6 +194,7 @@ impl Solver {
             neu: None,
             neu_error: None,
             link_base: Vec::new(),
+            bend_scale: 1.0,
             seam_held: Vec::new(),
             vprof: [0.0; 6],
             pre_buf: Vec::new(),
@@ -316,6 +318,15 @@ impl Solver {
     pub fn scale_links(&mut self, factor: f64) {
         for (l, k) in self.model.links.iter_mut().zip(&self.link_base) {
             l.k = k * factor;
+        }
+    }
+
+    /// Makes the whole cloth `factor` times as stiff against bending as its material says, until the next call.
+    pub fn scale_bends(&mut self, factor: f64) {
+        let change = factor / self.bend_scale;
+        if change != 1.0 && change.is_finite() && change > 0.0 {
+            self.model.hinges.iter_mut().for_each(|h| h.coef *= change);
+            self.bend_scale = factor;
         }
     }
 

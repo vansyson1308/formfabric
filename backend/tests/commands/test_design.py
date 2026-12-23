@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from app.services import engine
@@ -121,6 +123,55 @@ def test_pockets_stay_sewn_to_the_outside_of_the_front(run, kind):
     assert len(inside) < 0.05 * len(over), f"{len(inside)} of {len(over)} points inside: {sorted(inside)[:8]}"
 
 
+def creases(triangles):
+    """The mean angle in degrees between neighbouring triangles."""
+    normals, sides = [], {}
+    for k, (a, b, c) in enumerate(triangles):
+        u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+        n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+        size = math.sqrt(sum(x * x for x in n)) or 1.0
+        normals.append([x / size for x in n])
+        for p, q in ((a, b), (b, c), (c, a)):
+            sides.setdefault(frozenset((tuple(p), tuple(q))), []).append(k)
+    angles = [math.degrees(math.acos(max(-1.0, min(1.0, sum(x * y for x, y in zip(normals[s[0]], normals[s[1]])))))) for s in sides.values() if len(s) == 2]
+    return sum(angles) / len(angles)
+
+
+@pytest.mark.parametrize("kind", ["shirt", "hoodie", "jacket", "ba_ba", "ao_dai"])
+def test_long_sleeves_hang_smooth(run, kind):
+    made = run("design.make", design={"kind": kind})
+    drape(run, made)
+    sleeves = {p["name"]: creases(worn_triangles(run, p["id"])) for p in made["panels"] if p["name"].startswith("Sleeve")}
+    assert len(sleeves) == 2
+    assert max(sleeves.values()) < 20, sleeves
+
+
+def test_the_seams_of_a_design_are_sewn_stitch_to_stitch(run):
+    run("design.make", design={"kind": "jacket"})
+    run("sim.reset")
+    state = run("sim.step", frames=1)
+    assert state["welded"]["merged"] > 100
+    assert state["seam_gap"] == 0
+
+
+def elbow(run):
+    at = {j["name"]: j["posed_position"] for j in run("body.joints")["joints"]}
+    arm = [at[n] for n in ("upperarm01.L", "lowerarm01.L", "wrist.L")]
+    a, b = [[q[i] - p[i] for i in range(3)] for p, q in zip(arm, arm[1:])]
+    size = math.dist(arm[0], arm[1]) * math.dist(arm[1], arm[2])
+    return math.degrees(math.acos(sum(x * y for x, y in zip(a, b)) / size))
+
+
+def test_a_library_body_stretches_its_arms_to_be_dressed_and_a_posed_one_is_left_alone(run):
+    run("design.make", design={"kind": "shirt"})
+    assert elbow(run) == pytest.approx(8, abs=1)
+    run("body.pose", name="T")
+    bent = elbow(run)
+    assert bent > 20
+    run("design.make", design={"kind": "hoodie"})
+    assert elbow(run) == pytest.approx(bent, abs=0.1)
+
+
 def test_pleats_lie_folded_in_three_layers(run):
     made = run("design.make", design={"kind": "pleated_skirt"})
     drape(run, made)
@@ -159,8 +210,9 @@ def test_a_sentence_is_told_what_this_garment_cannot_have(run):
 
 
 def test_a_shirt_with_sleeves_comes_to_rest(run):
-    state = drape(run, run("sample.load", name="tshirt", force=True))
-    assert state["kinetic_energy"] < 150_000
+    drape(run, run("sample.load", name="tshirt", force=True))
+    state = run("sim.step", frames=40)
+    assert state["kinetic_energy"] < 150_000, state
 
 
 def test_a_body_that_is_not_there_leaves_the_project_as_it_was(client, run):

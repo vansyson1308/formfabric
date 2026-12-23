@@ -30,4 +30,5 @@ Pieces are drawn to the finished sizes without seam allowance: a front that is w
 - The allowances for breathing, sitting and walking are common working values, not measurements of our own.
 - There are no darts, lapels, puff sleeves, ruffles or prints yet, pockets come only on shirts, áo bà ba and hoodies, and a zip, buttons and buttonholes are in the printed kit but not in 3D. `design_read` names such words under `later`.
 - The printed kit is drafted from measurements and has not been tried on a person. Sew a first one in cheap cloth.
+- A body of the library that has not been posed stretches its arms to be dressed (`body_pose` with `fitting`), because a straight sleeve crumples over a bent elbow. A pose of your own is kept.
 - A body needs a skeleton with arms and a neck. A body with sizes that nothing can be drafted for is refused.

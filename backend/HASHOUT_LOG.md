@@ -2,6 +2,12 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## Unreleased · sleeves that hang smooth
+
+- `tests/commands/test_design.py` :: `creases` · the mean angle between neighbouring triangles tells a crumpled sleeve (over 20 degrees) from one that hangs (under 18).
+- `test_the_seams_of_a_design_are_sewn_stitch_to_stitch` · a jacket has no pockets and no turned collar, so nothing but welds holds it and no gap is left after one frame.
+- `test_a_shirt_with_sleeves_comes_to_rest` · looks 40 frames later. At 70 frames the shirt is still settling: four runs of the same solver gave 48,000 to 80,000 and a runner in Actions 179,000, with nothing changed for this sample. At 110 frames the four gave 28,000 to 67,000.
+
 ## Unreleased · fourteen kinds of garment
 
 - `tests/commands/test_design.py` · every kind, and the necks that change how a garment is built, is made and draped until its seams are closed and it hangs where it was drafted. The snapshot still has 328 commands; the lists of garments and necks in it are longer.
