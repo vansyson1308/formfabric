@@ -5,6 +5,11 @@ CASES = {
     "sample_dress": "dress",
     "sample_trousers": "trousers",
     "top": {"kind": "top"},
+    "top_c": {"kind": "top", "circles": 1},
+    "top_long_c": {"kind": "top", "sleeve": 100, "fit": 70, "neck": "v", "circles": 1},
+    "ao_dai_c": {"kind": "ao_dai", "circles": 1},
+    "dress_c": {"kind": "dress", "circles": 1},
+    "dress_full_c": {"kind": "dress", "flare": 90, "sleeve": 30, "neck": "square", "circles": 1},
     "top_bare": {"kind": "top", "sleeve": 0},
     "top_loose": {"kind": "top", "fit": 80},
     "top_close": {"kind": "top", "fit": 20},
@@ -22,6 +27,10 @@ def call(s, name, **a):
 def one(item):
     import ffb_engine
     name, d = item
+    d = dict(d) if isinstance(d, dict) else d
+    os.environ.pop("FFB_CIRCLES", None)
+    if isinstance(d, dict) and d.pop("circles", 0):
+        os.environ["FFB_CIRCLES"] = "1"
     t = time.time()
     try:
         s = ffb_engine.Engine()
