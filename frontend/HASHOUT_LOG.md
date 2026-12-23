@@ -13,9 +13,11 @@ Living context for the window. What would be comments in `frontend/` lives here,
 - `Studio.work` · the button that is at work is `aria-disabled`, not `disabled`: a disabled button drops the focus to the page.
 - `studio/sketch.ts` · the strokes come from `design.preview` in millimetres. The outline colour is mixed from the cloth colour, so a white or a black garment still shows its edges.
 - Text the engine writes (names, reasons, tips) is asked for in Vietnamese when the window is Vietnamese and in English otherwise; the reading of sentences knows those two languages, and the screen says so in the other ones.
+- `Studio.print` · `design.print` with the design on screen, for the measures typed in or, when they are left empty, for the body in the project. Sizes named in a sentence ("cao 1m58, vòng 1 86") land in the same fields. The app asks for the place: the system dialog on the desktop, a path beside the untitled project otherwise, and on Android a copy is offered as for every other written file. The name carries the day and minute, since a browser window cannot ask before it replaces an older print. Pages and cloth to buy stay on the screen: a toast is gone before anybody has written them down.
+- `Studio.sizes` · the tape fields are text, not `type="number"`: `ui/number-fields.ts` clamps and restores number fields, which changed what a person typed without a word and never let a field be emptied. A comma counts as a point, and a size that cannot be a person's is said and stays as typed.
 - `shell/home/index.ts` · the first thing on Home is now the Design screen, with the pattern tools below it as before. `app.design` opens it from the command palette and the File menu.
 - `--z-studio` lies above Home and below the dialogs and toasts it opens.
-- i18n: 28 strings in every table. The colours come named from `design.options`; engine text is marked `lang="en"` where the window speaks neither of its two languages.
+- i18n: 33 strings in every table. The colours come named from `design.options`; engine text is marked `lang="en"` where the window speaks neither of its two languages.
 
 ## v0.66.0 · 2026-12-22 · hair and face, the pose library, three more packs
 

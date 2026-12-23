@@ -9,6 +9,7 @@ A garment can be made without drawing a line. A design is a kind of garment (top
 3. `design_preview` shows a design without making it: finished sizes, a flat sketch, and the smallest changes that let a person breathe, sit, walk and get into it, with the reason for each.
 4. `design_ideas` gives several designs that differ as much as they can around one. The same `seed` gives the same ideas.
 5. `design_make` makes the garment, as one step that undo takes back. Then `sim_reset` and `sim_step` drape it.
+6. `design_print` writes a sewing kit as a PDF: the pattern in full size with seam allowance on A4 pages that are glued together, a 5 cm square to check the print scale, how much cloth to buy and the steps to sew it. With `measures` (height, bust, waist and hip in centimetres) it is drafted for the person who will wear it instead of the body on screen.
 
 The project remembers its design, so it can be designed further after it is opened again. Making the design again replaces edits made to its panels by hand; the cloth is kept.
 
@@ -20,4 +21,5 @@ Pieces are drawn to the finished sizes without seam allowance: whole front and b
 
 - The allowances for breathing, sitting and walking are common working values, not measurements of our own.
 - There are no darts, pockets, pleats or shirt collars yet. `design_read` names such words under `later`.
+- The printed kit is drafted from measurements and has not been tried on a person. Sew a first one in cheap cloth.
 - A body needs a skeleton with arms and a neck. A body with sizes that nothing can be drafted for is refused.

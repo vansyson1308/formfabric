@@ -1379,4 +1379,9 @@ export const ptBR: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "A peça aberta dá lugar a esta criação. Desfazer a traz de volta.",
   "Try again": "Tentar novamente",
   "The garment is being sewn on the body.": "A peça está sendo costurada no corpo.",
+  "Print the pattern and sew it yourself": "Imprimir o molde e costurar você mesmo",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Suas medidas em cm. Deixe em branco para usar o corpo na tela.",
+  "Save A4 pages (PDF)": "Salvar páginas A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: entre {low} e {high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} páginas A4 salvas em {path}. Compre cerca de {metres} m de tecido com {width} m de largura.",
 };

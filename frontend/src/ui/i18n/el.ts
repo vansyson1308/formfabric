@@ -1379,4 +1379,9 @@ export const el: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Το ανοιχτό ρούχο δίνει τη θέση του σε αυτό το σχέδιο. Η αναίρεση το επαναφέρει.",
   "Try again": "Δοκιμάστε ξανά",
   "The garment is being sewn on the body.": "Το ρούχο ράβεται πάνω στο σώμα.",
+  "Print the pattern and sew it yourself": "Εκτυπώστε το πατρόν και ράψτε το",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Τα μέτρα σας σε cm. Αφήστε τα κενά για να χρησιμοποιηθεί το σώμα στην οθόνη.",
+  "Save A4 pages (PDF)": "Αποθήκευση σελίδων A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: από {low} έως {high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} σελίδες A4 αποθηκεύτηκαν στο {path}. Αγοράστε περίπου {metres} m ύφασμα πλάτους {width} m.",
 };

@@ -39,6 +39,15 @@ Bốn nguyên tắc:
 | 3 | **Màn hình Thiết kế**: mở app là làm được ngay, không cần rập | Người mới chỉ thấy phần này | Ý tưởng, hình phác và mẫu 3D cùng một nguồn |
 | 4 | **Bộ rập in tại nhà**: A4 ghép tờ hoặc khổ lớn, đúng tỉ lệ, có đường may, dấu khớp và hướng dẫn tiếng Việt | Nối từ màn hình ra vải | Hướng dẫn sinh từ chính các đường may của món đồ |
 
+## Dùng thử
+
+1. Mở app, bấm **Bắt đầu thiết kế** ở màn hình đầu, hoặc chọn **Thiết kế trang phục** trong menu Tệp.
+2. Gõ điều mình muốn, ví dụ "áo dài đỏ cổ thuyền tay loe", rồi kéo vài thanh trượt cho vừa ý.
+3. Bấm **Mặc thử lên người mẫu** để xem trên người mẫu 3D.
+4. Mở **In rập để tự may**, điền chiều cao, ngực, eo, hông rồi lưu file PDF. In khổ A4 ở tỉ lệ 100%.
+
+Trợ lý AI và Python đi cùng một đường: `design_read`, `design_preview`, `design_ideas`, `design_make`, `design_print`.
+
 ## Không làm
 
 - Không bật hai tuỳ chọn còn vướng quyền thương mại hoặc bằng sáng chế: bộ tính vải NeDO và phần chỉnh dáng kiểu SMPL.
@@ -49,6 +58,6 @@ Bốn nguyên tắc:
 
 - Người chưa từng làm rập có món đồ đầu tiên mặc trên người mẫu mà không mở công cụ vẽ.
 - Mọi tổ hợp nút chỉnh đều ra rập khép kín, đường may khớp và qua hết luật mặc được. Điều này máy kiểm được, và có kiểm tra tự động.
-- Rập in ra đo bằng thước đúng 100 mm ở ô kiểm tra.
+- Rập in ra đo bằng thước đúng 5 cm ở ô kiểm tra.
 
 Độ giống giữa áo ảo và áo may thật chưa được đo. Việc đó cần may một chiếc thật.

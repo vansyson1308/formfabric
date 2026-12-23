@@ -1379,4 +1379,9 @@ export const cs: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Otevřený oděv ustoupí tomuto návrhu. Příkaz Zpět ho vrátí.",
   "Try again": "Zkusit znovu",
   "The garment is being sewn on the body.": "Oděv se sešívá na postavě.",
+  "Print the pattern and sew it yourself": "Vytisknout střih a ušít si ho",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Vaše míry v cm. Nechte prázdné, chcete-li použít postavu na obrazovce.",
+  "Save A4 pages (PDF)": "Uložit stránky A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: od {low} do {high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "Počet stránek A4 uložených do {path}: {pages}. Kupte asi {metres} m látky šířky {width} m.",
 };

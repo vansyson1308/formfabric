@@ -90,6 +90,20 @@ pub(super) fn sizes(s: &mut Session, a: &Value) -> Result<Body, CommandError> {
     Ok(found)
 }
 
+/// A body from the sizes a person took with a tape, or none when no size is given. What is left out follows a known
+/// body: its height as it is, its girths by as much as the given ones differ from it.
+pub(super) fn measures(a: &Value, known: &Body) -> Result<Option<Body>, CommandError> {
+    let Some(map) = a.get("measures").and_then(Value::as_object).filter(|m| !m.is_empty()) else { return Ok(None) };
+    let size = |key: &str| map.get(key).and_then(Value::as_f64).map(|cm| 10.0 * cm);
+    let round = [("bust", known.bust), ("waist", known.waist), ("hip", known.hip)];
+    let shares: Vec<f64> = round.iter().filter_map(|(key, mm)| size(key).map(|x| x / mm)).collect();
+    let share = if shares.is_empty() { 1.0 } else { shares.iter().sum::<f64>() / shares.len() as f64 };
+    let [bust, waist, hip] = round.map(|(key, mm)| size(key).unwrap_or(share * mm));
+    let neck = size("neck").unwrap_or(known.neck * (0.6 + 0.4 * bust / known.bust));
+    let body = Body::from_tape(size("height").unwrap_or(known.height), bust, waist, hip, neck);
+    if body.sound() { Ok(Some(body)) } else { Err(bad("no garment can be drafted for these measures; check that they are in centimetres")) }
+}
+
 pub(super) fn sound(b: Body) -> Result<Body, CommandError> {
     if b.sound() { Ok(b) } else { Err(CommandError::new("invalid_geometry", "this body has measurements no garment can be drafted for")) }
 }

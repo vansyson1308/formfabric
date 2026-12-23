@@ -153,3 +153,30 @@ def test_nonsense_is_refused_and_leaves_the_garment(client, run):
         reply = client.post("/api/engine/dispatch", json={"name": "design.make", "args": {"design": design}}).json()
         assert (reply["ok"], reply["error"]["code"]) == (False, "bad_args")
     assert panels(run) == before
+
+
+def test_a_design_prints_to_a4_pages_for_a_persons_own_measures(run, tmp_path):
+    sizes = {}
+    for bust in (80, 110):
+        out = tmp_path / f"{bust}.pdf"
+        told = run("design.print", path=str(out), design={"kind": "dress", "fit": 40}, measures={"height": 160, "bust": bust, "waist": bust - 18, "hip": bust + 6}, lang="vi")
+        text = out.read_bytes().decode("ascii")
+        assert text.startswith("%PDF-") and text.count("/MediaBox [0 0 595.2756 841.8898]") == told["pages"]
+        sizes[bust] = (told["sizes"]["bust"], told["cloth"][0]["length_m"])
+    assert sizes[110][0] - sizes[80][0] == pytest.approx(300, abs=1)
+    assert sizes[110][1] >= sizes[80][1]
+
+
+def test_a_size_left_out_follows_the_body_in_the_project(run, tmp_path):
+    run("body.load_default")
+    path = str(tmp_path / "dress.pdf")
+    own = run("design.print", path=path, design={"kind": "dress"})["sizes"]
+    tall = run("design.print", path=path, design={"kind": "dress"}, measures={"height": 180})["sizes"]
+    assert tall["bust"] == pytest.approx(own["bust"], abs=5) and tall["length"] > own["length"]
+
+
+def test_printing_leaves_the_project_alone(run, tmp_path):
+    run("design.make", design={"kind": "skirt"})
+    before = run("pattern.get")
+    run("design.print", path=str(tmp_path / "skirt.pdf"))
+    assert run("pattern.get") == before

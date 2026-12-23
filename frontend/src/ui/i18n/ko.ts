@@ -1379,4 +1379,9 @@ export const ko: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "열려 있는 옷이 이 디자인으로 바뀝니다. 실행 취소하면 되돌아옵니다.",
   "Try again": "다시 시도",
   "The garment is being sewn on the body.": "몸 위에서 옷을 꿰매고 있습니다.",
+  "Print the pattern and sew it yourself": "패턴을 인쇄해 직접 꿰매기",
+  "Your measures in cm. Leave them empty to use the body on screen.": "내 치수(cm). 비워 두면 화면의 바디를 사용합니다.",
+  "Save A4 pages (PDF)": "A4 페이지 저장(PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: {low}~{high} cm 사이여야 합니다.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "A4 {pages}쪽을 {path}에 저장했습니다. 폭 {width} m 원단을 약 {metres} m 준비하세요.",
 };

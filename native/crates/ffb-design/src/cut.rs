@@ -148,7 +148,8 @@ pub fn cut(d: &Design, b: &Body) -> Cut {
         let thigh = b.thigh * snug + mix(45.0, 85.0, 240.0, fit);
         let down = ((b.y_crotch - y_hem) / b.y_crotch).clamp(0.0, 1.0);
         let slim = b.leg(y_hem).max(0.9 * b.hand * 1.35) + 45.0;
-        (thigh, slim + (thigh * (1.0 + 0.55 * down) - slim).max(0.0) * k(Knob::Flare) / 100.0)
+        let least = slim.max(thigh - 1.2 * (b.y_crotch - y_hem));
+        (thigh, least + (thigh * (1.0 + 0.55 * down) - least).max(0.0) * k(Knob::Flare) / 100.0)
     } else {
         (0.0, 0.0)
     };

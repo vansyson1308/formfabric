@@ -1379,4 +1379,9 @@ export const ja: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "開いている服はこのデザインに置き換わります。元に戻すで復元できます。",
   "Try again": "もう一度試す",
   "The garment is being sewn on the body.": "体の上で服を縫い合わせています。",
+  "Print the pattern and sew it yourself": "型紙を印刷して自分で縫う",
+  "Your measures in cm. Leave them empty to use the body on screen.": "あなたの寸法 (cm)。空欄なら画面のボディを使います。",
+  "Save A4 pages (PDF)": "A4 ページを保存 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}は {low}〜{high} cm で入力してください。",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "A4 {pages} ページを {path} に保存しました。{width} m 幅の生地を約 {metres} m ご用意ください。",
 };

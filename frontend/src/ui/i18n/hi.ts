@@ -1379,4 +1379,9 @@ export const hi: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "खुला परिधान इस डिज़ाइन के लिए जगह देगा। पूर्ववत करने पर वह लौट आएगा।",
   "Try again": "फिर कोशिश करें",
   "The garment is being sewn on the body.": "परिधान शरीर पर सिला जा रहा है।",
+  "Print the pattern and sew it yourself": "पैटर्न प्रिंट करें और खुद सिलें",
+  "Your measures in cm. Leave them empty to use the body on screen.": "आपके नाप सेमी में। स्क्रीन पर दिख रहे शरीर के लिए खाली छोड़ें।",
+  "Save A4 pages (PDF)": "A4 पन्ने सहेजें (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: {low} से {high} सेमी के बीच।",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} A4 पन्ने {path} में सहेजे गए। {width} मीटर चौड़ा लगभग {metres} मीटर कपड़ा खरीदें।",
 };

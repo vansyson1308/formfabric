@@ -1379,4 +1379,9 @@ export const zhCN: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "当前打开的衣服会换成这个设计。撤销即可恢复。",
   "Try again": "重试",
   "The garment is being sewn on the body.": "正在身体上缝合这件衣服。",
+  "Print the pattern and sew it yourself": "打印纸样，自己缝制",
+  "Your measures in cm. Leave them empty to use the body on screen.": "你的尺寸（厘米）。留空则使用屏幕上的人体。",
+  "Save A4 pages (PDF)": "保存 A4 页面（PDF）",
+  "{name} has to be between {low} and {high} cm.": "{name}应在 {low} 到 {high} 厘米之间。",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "已将 {pages} 页 A4 保存到 {path}。请购买约 {metres} 米、幅宽 {width} 米的布料。",
 };

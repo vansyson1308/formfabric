@@ -27,7 +27,7 @@ REPLAY_IDS = {
 }
 LIVE_IDS = {"pin.box", "pin.lasso", "sim.apply", "refit"}
 LIVE_REASON = "it took the positions of the running simulation, which the crash journal does not keep"
-REPLAY_DENY = {"fabric.export", "component.save"} | LIVE_IDS
+REPLAY_DENY = {"fabric.export", "component.save", "design.print"} | LIVE_IDS
 NOT_REPEATED = {
     "cache": "changes to recorded simulation caches are not repeated, because the recordings themselves are not kept in the crash journal",
     "map": "a fit map is a display choice of the 3D View, not part of the garment",

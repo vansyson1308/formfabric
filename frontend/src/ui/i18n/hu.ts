@@ -1379,4 +1379,9 @@ export const hu: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "A megnyitott ruhadarab átadja a helyét ennek a tervnek. A visszavonás visszahozza.",
   "Try again": "Újra",
   "The garment is being sewn on the body.": "A ruhadarab varrása folyik a testen.",
+  "Print the pattern and sew it yourself": "Szabásminta nyomtatása és varrás otthon",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Az Ön méretei cm-ben. Hagyja üresen a képernyőn látható test használatához.",
+  "Save A4 pages (PDF)": "A4-es oldalak mentése (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: {low} és {high} cm között.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} A4-es oldal mentve ide: {path}. Vegyen körülbelül {metres} m, {width} m széles anyagot.",
 };

@@ -3,7 +3,7 @@ import { confirmAction } from '../ui/dialogs';
 import { el, patchList, q, setChecked, setClass, setHidden, setText, setValue } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { language, onLanguage, t } from '../ui/i18n';
-import type { Call, Colour, Design, Kind, Options, Preview, Project, Reading } from './api';
+import type { Call, Colour, Design, Kind, Options, Preview, Printed, Project, Reading } from './api';
 import { drawSketch, sketchBox } from './sketch';
 
 export interface StudioHooks {
@@ -11,6 +11,10 @@ export interface StudioHooks {
   toast(text: string, kind?: 'info' | 'error'): void;
   /** The garment is in the project and simulating; show it. */
   made(): void;
+  /** Asks where to keep a file; null when the person changes their mind. */
+  place(name: string): Promise<string | null>;
+  /** A file is written; an app that keeps its files to itself offers a copy. */
+  saved(path: string): void;
 }
 
 const PINK = '#ec8fb0';
@@ -27,6 +31,15 @@ const EXAMPLES: Record<'vi' | 'en', string[]> = {
   en: ['red knee length dress, short sleeves', 'loose white T-shirt', 'navy A-line skirt above the knee', 'wide black trousers'],
 };
 const IDEAS = 6;
+const TAPE: ReadonlyArray<readonly [string, () => string, number, number]> = [
+  ['height', () => t('Height'), 120, 210],
+  ['bust', () => t('Chest or bust'), 65, 160],
+  ['waist', () => t('Waist'), 50, 160],
+  ['hip', () => t('Hip'), 70, 170],
+];
+const two = (n: number): string => String(n).padStart(2, '0');
+/** Day and minute for a file name, so that a new print never lands on an older one. */
+const stamp = (d: Date): string => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}`;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const lang = (): 'vi' | 'en' => (language() === 'vi' ? 'vi' : 'en');
 
@@ -69,7 +82,11 @@ export class Studio {
       '<label class="fs-check"><input type="checkbox" data-k="opening"><span data-k="openingname"></span></label></div>' +
       '<div class="fs-stage"><div class="fs-sketch" data-k="sketch"></div><p class="fs-summary" data-k="summary" aria-live="polite"></p>' +
       '<div class="fs-tell" data-k="changed" role="status" hidden><h2></h2><ul></ul></div><div class="fs-tell is-quiet" data-k="tips" hidden><h2></h2><ul></ul></div>' +
-      '<button class="cv-btn cv-btn-primary fs-make" type="button" data-a="make"></button></div>' +
+      '<button class="cv-btn cv-btn-primary fs-make" type="button" data-a="make"></button>' +
+      '<details class="fs-print"><summary data-k="printname"></summary><p class="fs-note" data-k="printnote"></p>' +
+      `<div class="fs-tape">${TAPE.map(([id]) => `<label><span></span><input class="cv-input" type="text" inputmode="decimal" autocomplete="off" aria-describedby="fs-wrong" data-tape="${id}"></label>`).join('')}</div>` +
+      '<p class="fs-wrong" id="fs-wrong" data-k="wrong" role="alert"></p><button class="cv-btn" type="button" data-a="print"></button>' +
+      '<div role="status"><p class="fs-bought" data-k="bought"></p><div class="fs-printed" data-k="printed" hidden><h2></h2><ul></ul></div></div></details></div>' +
       '<div class="fs-ideas"><div class="fs-ideas-head"><h2 data-k="ideasname"></h2><button class="cv-btn" type="button" data-a="more"></button></div>' +
       '<div class="fs-far"><span data-k="near"></span><input type="range" min="0" max="100" step="5" value="50" data-k="spread"><span data-k="far"></span></div>' +
       '<div class="fs-grid" data-k="ideas"></div></div></div>';
@@ -120,6 +137,7 @@ export class Studio {
     setText(this.part('clothname'), t('Fabric'));
     setText(this.part('openingname'), t('Opens with a zip or buttons'));
     setText(this.part('changed').firstElementChild, t('Changed so that it can be worn'));
+    setText(this.part('printed').firstElementChild, t('Changed so that it can be worn'));
     setText(this.part('tips').firstElementChild, t('Good to know'));
     setText(this.part('ideasname'), t('Ideas'));
     setText(this.part('near'), t('Close to this'));
@@ -127,6 +145,10 @@ export class Studio {
     this.part('spread').setAttribute('aria-label', `${t('Close to this')} / ${t('Very different')}`);
     setText(q(this.root, '[data-a="more"]'), t('Other ideas'));
     setText(q(this.root, '[data-a="make"]'), t('Make it'));
+    setText(this.part('printname'), t('Print the pattern and sew it yourself'));
+    setText(this.part('printnote'), t('Your measures in cm. Leave them empty to use the body on screen.'));
+    setText(q(this.root, '[data-a="print"]'), t('Save A4 pages (PDF)'));
+    for (const [id, name] of TAPE) setText(this.tape(id).previousElementSibling, name());
     const close = q(this.root, '[data-a="close"]');
     close.title = t('Close');
     close.setAttribute('aria-label', t('Close'));
@@ -186,6 +208,7 @@ export class Studio {
       if (a === 'close') this.close();
       else if (a === 'make') void this.make();
       else if (a === 'again') void this.load();
+      else if (a === 'print') void this.print();
       else if (a === 'more') { this.seed += 1; void this.ideas(); }
       else if (say) { this.text.value = say; void this.read(); }
       else if (kind) this.start(kind);
@@ -194,6 +217,7 @@ export class Studio {
       else if (cloth) this.pickCloth(cloth);
       else if (idea) this.take(JSON.parse(idea) as Design);
     });
+    q(this.root, '.fs-tape').addEventListener('input', () => this.forget());
     q(this.root, 'form').addEventListener('submit', (e) => { e.preventDefault(); void this.read(); });
     this.text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void this.read(); } });
     this.part<HTMLInputElement>('opening').addEventListener('change', (e) => this.change({ opening: (e.target as HTMLInputElement).checked }));
@@ -208,6 +232,8 @@ export class Studio {
   }
 
   private get text(): HTMLTextAreaElement { return q<HTMLTextAreaElement>(this.root, 'textarea'); }
+
+  private tape(id: string): HTMLInputElement { return q<HTMLInputElement>(this.root, `[data-tape="${id}"]`); }
 
   /** Reads the choices and the open project. What the person was working on stays, unless another design was opened. */
   private async load(): Promise<void> {
@@ -268,6 +294,7 @@ export class Studio {
    *  still held is drawn as it was asked for; once released, the design becomes the wearable version of it. */
   private refresh(hold?: string, released = true): Promise<void> {
     this.turn += 1;
+    this.forget();
     this.wanted = { hold, released };
     this.running ??= this.follow();
     return this.running;
@@ -290,12 +317,14 @@ export class Studio {
     const text = this.text.value.trim();
     if (!text) { this.text.focus(); return; }
     const turn = ++this.turn;
+    this.forget();
     this.wanted = null;
     try {
       const r = await this.hooks.call<Reading>('design.read', { text, design: this.design, lang: lang() });
       if (turn !== this.turn) return;
       if (r.colour) this.colour = r.colour;
       if (r.cloth) this.cloth = r.cloth;
+      for (const [id] of TAPE) if (r.measures?.[id]) { this.tape(id).value = String(r.measures[id] / 10); q<HTMLDetailsElement>(this.root, '.fs-print').open = true; }
       this.design = r.design;
       this.show(r);
       const missed = [
@@ -332,7 +361,7 @@ export class Studio {
     for (const svg of this.root.querySelectorAll<SVGSVGElement>('.fs-idea svg')) svg.style.setProperty('--fs-cloth', this.colour);
   }
 
-  private list(name: 'changed' | 'tips', lines: string[]): void {
+  private list(name: 'changed' | 'tips' | 'printed', lines: string[]): void {
     const box = this.part(name);
     setHidden(box, !lines.length);
     patchList(q(box, 'ul'), [...new Set(lines)], { key: (x) => x, create: () => el('<li></li>'), update: (n, x) => setText(n, x) });
@@ -415,5 +444,54 @@ export class Studio {
     this.busy = on;
     button.setAttribute('aria-disabled', String(on));
     setClass(this.root, 'is-making', on);
+  }
+
+  /** The sizes typed in, in centimetres; null, with the reason on screen, when one cannot be a person's. */
+  private sizes(): Record<string, number> | null {
+    const out: Record<string, number> = {};
+    let wrong: HTMLInputElement | null = null;
+    setText(this.part('wrong'), '');
+    for (const [id, name, low, high] of TAPE) {
+      const input = this.tape(id);
+      const text = input.value.trim().replace(',', '.');
+      const cm = Number(text);
+      const bad = text !== '' && !(cm >= low && cm <= high);
+      input.setAttribute('aria-invalid', String(bad));
+      if (bad && !wrong) {
+        wrong = input;
+        setText(this.part('wrong'), t('{name} has to be between {low} and {high} cm.').replace('{name}', name()).replace('{low}', String(low)).replace('{high}', String(high)));
+      }
+      if (text !== '' && !bad) out[id] = cm;
+    }
+    wrong?.focus();
+    return wrong ? null : out;
+  }
+
+  /** What was printed, and the cloth to buy for it, belongs to one design and one set of sizes. */
+  private forget(): void {
+    this.list('printed', []);
+    setText(this.part('bought'), '');
+  }
+
+  private async print(): Promise<void> {
+    if (this.busy) return;
+    const button = q<HTMLButtonElement>(this.root, '[data-a="print"]');
+    this.forget();
+    const measures = this.sizes();
+    if (!measures) return;
+    this.work(button, true);
+    try {
+      await this.running;
+      const path = await this.hooks.place(`${this.kindOf(this.design.kind)?.label ?? 'FormFabric'} ${stamp(new Date())}.pdf`);
+      if (!path) return;
+      const r = await this.hooks.call<Printed>('design.print', { path, design: this.design, ...(Object.keys(measures).length ? { measures } : {}), lang: lang() });
+      this.hooks.saved(r.path);
+      this.list('printed', r.changes.map((c) => c.text));
+      const [cloth] = r.cloth;
+      const words: Record<string, string> = { pages: String(r.pages), path: r.path, metres: cloth.length_m.toLocaleString(language()), width: cloth.width_m.toLocaleString(language()) };
+      setText(this.part('bought'), t('{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.').replace(/\{(\w+)\}/g, (all, word: string) => words[word] ?? all));
+    } catch (err) {
+      this.hooks.toast(message(err), 'error');
+    } finally { this.work(button, false); }
   }
 }

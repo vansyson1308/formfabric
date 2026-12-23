@@ -1379,4 +1379,9 @@ export const ar: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "تفسح القطعة المفتوحة المكان لهذا التصميم. التراجع يعيدها.",
   "Try again": "أعد المحاولة",
   "The garment is being sewn on the body.": "تُخاط القطعة على الجسم.",
+  "Print the pattern and sew it yourself": "اطبع الباترون وخِطه بنفسك",
+  "Your measures in cm. Leave them empty to use the body on screen.": "مقاساتك بالسنتيمتر. اتركها فارغة لاستخدام الجسم المعروض على الشاشة.",
+  "Save A4 pages (PDF)": "حفظ صفحات A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: بين {low} و{high} سم.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "تم حفظ {pages} صفحة A4 في {path}. اشترِ نحو {metres} م من قماش عرضه {width} م.",
 };

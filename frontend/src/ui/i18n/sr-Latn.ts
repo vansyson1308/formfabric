@@ -1379,4 +1379,9 @@ export const srLatn: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Otvoreni odevni predmet ustupa mesto ovom dizajnu. Poništavanje ga vraća.",
   "Try again": "Pokušaj ponovo",
   "The garment is being sewn on the body.": "Odevni predmet se šije na telu.",
+  "Print the pattern and sew it yourself": "Odštampaj kroj i sašij ga",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Tvoje mere u cm. Ostavi prazno da se koristi telo na ekranu.",
+  "Save A4 pages (PDF)": "Sačuvaj A4 strane (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: od {low} do {high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "A4 strana sačuvano u {path}: {pages}. Kupi oko {metres} m tkanine širine {width} m.",
 };

@@ -31,6 +31,7 @@ interface Rig {
   studio: Studio;
   calls: Array<[string, Record<string, unknown>]>;
   made: ReturnType<typeof vi.fn>;
+  toast: ReturnType<typeof vi.fn>;
   root: HTMLElement;
   /** What `design.options` says of the open project. */
   project: Project;
@@ -40,16 +41,18 @@ interface Rig {
   held: Map<string, Array<() => void>>;
 }
 
-function rig(open: Partial<Project> = {}): Rig {
+function rig(open: Partial<Project> = {}, folder: string | null = '/home/me/'): Rig {
   const project = { ...EMPTY, ...open };
   const broken: Rig['broken'] = new Set();
   const held: Rig['held'] = new Map();
   const calls: Rig['calls'] = [];
   const made = vi.fn();
+  const toast = vi.fn();
   const answer = (name: string, args: Record<string, unknown>): unknown => {
     if (name === 'design.options') return { kinds: KINDS, colours: COLOURS, project: { ...project } };
     if (name === 'design.preview') return preview(args.design as Design);
     if (name === 'design.read') return { ...preview({ ...DRESS, length: 80 }), heard: ['dài'], later: ['túi'], unheard: ['xyz'], colour: '#1c1c1e', cloth: 'linen' };
+    if (name === 'design.print') return { path: args.path, pages: 18, changes: [{ text: 'Added a zip so you can put it on.' }], cloth: [{ width_m: 1.5, length_m: 1.4 }] };
     if (name === 'design.ideas') return { ideas: [10, 60].map((length) => preview({ ...(args.design as Design), length })) };
     return {};
   };
@@ -61,10 +64,12 @@ function rig(open: Partial<Project> = {}): Rig {
       if (broken.has(name)) throw new Error(`${name} failed`);
       return answer(name, args as Record<string, unknown>) as T;
     },
-    toast: vi.fn(),
+    toast,
     made,
+    place: async (name) => folder && folder + name,
+    saved: vi.fn(),
   });
-  return { studio, calls, made, root: studio.root, project, broken, held };
+  return { studio, calls, made, toast, root: studio.root, project, broken, held };
 }
 
 const settled = async (): Promise<void> => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
@@ -281,5 +286,40 @@ describe('the design screen', () => {
     expect(root.querySelector('[data-k="summary"]')?.textContent).toBe('dress 60');
     root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(studio.isOpen).toBe(false);
+  });
+
+  it('prints the design for the measures typed in and says how many pages and how much cloth', async () => {
+    const r = rig();
+    r.studio.open();
+    await settled();
+    for (const [id, cm] of [['height', '158'], ['bust', '86,5']]) (r.root.querySelector(`[data-tape="${id}"]`) as HTMLInputElement).value = cm;
+    click(r.root, '[data-a="print"]');
+    await settled();
+    const [, args] = r.calls.filter(([name]) => name === 'design.print')[0];
+    expect(args).toMatchObject({ path: expect.stringMatching(/^\/home\/me\/Dress \d{4}-\d\d-\d\d \d{4}\.pdf$/), design: DRESS, measures: { height: 158, bust: 86.5 } });
+    expect(r.root.querySelector('[data-k="bought"]')?.textContent).toMatch(/18 .*\/home\/me\/Dress .*\.pdf.*1\.4 m.*1\.5 m/);
+    expect(r.root.querySelector('[data-k="printed"] li')?.textContent).toBe('Added a zip so you can put it on.');
+    click(r.root, '[data-kind="skirt"]');
+    await settled();
+    expect(r.root.querySelector('[data-k="bought"]')?.textContent).toBe('');
+    expect(r.root.querySelector<HTMLElement>('[data-k="printed"]')?.hidden).toBe(true);
+  });
+
+  it('prints nothing when no place is chosen or a measure cannot be right', async () => {
+    const away = rig(undefined, null);
+    away.studio.open();
+    await settled();
+    click(away.root, '[data-a="print"]');
+    await settled();
+    expect(away.calls.map(([name]) => name)).not.toContain('design.print');
+    const odd = rig();
+    odd.studio.open();
+    await settled();
+    (odd.root.querySelector('[data-tape="waist"]') as HTMLInputElement).value = '670';
+    click(odd.root, '[data-a="print"]');
+    await settled();
+    expect(odd.calls.map(([name]) => name)).not.toContain('design.print');
+    expect(odd.root.querySelector('[data-k="wrong"]')?.textContent).toBe('Waist has to be between 50 and 160 cm.');
+    expect((odd.root.querySelector('[data-tape="waist"]') as HTMLInputElement).value).toBe('670');
   });
 });

@@ -1379,4 +1379,9 @@ export const zhTW: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "目前開啟的衣服會換成這個設計。復原即可取回。",
   "Try again": "重試",
   "The garment is being sewn on the body.": "正在身體上縫合這件衣服。",
+  "Print the pattern and sew it yourself": "列印紙樣，自己縫製",
+  "Your measures in cm. Leave them empty to use the body on screen.": "你的尺寸（公分）。留空則使用螢幕上的人體。",
+  "Save A4 pages (PDF)": "儲存 A4 頁面（PDF）",
+  "{name} has to be between {low} and {high} cm.": "{name}應在 {low} 到 {high} 公分之間。",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "已將 {pages} 頁 A4 儲存到 {path}。請購買約 {metres} 公尺、幅寬 {width} 公尺的布料。",
 };

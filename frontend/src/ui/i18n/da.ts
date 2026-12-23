@@ -1379,4 +1379,9 @@ export const da: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Det åbne stykke tøj viger for dette design. Fortryd henter det tilbage.",
   "Try again": "Prøv igen",
   "The garment is being sewn on the body.": "Tøjet bliver syet på kroppen.",
+  "Print the pattern and sew it yourself": "Udskriv mønsteret, og sy det selv",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Dine mål i cm. Lad dem stå tomme for at bruge kroppen på skærmen.",
+  "Save A4 pages (PDF)": "Gem A4-sider (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name} skal være mellem {low} og {high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} A4-sider gemt i {path}. Køb cirka {metres} m stof i {width} m bredde.",
 };

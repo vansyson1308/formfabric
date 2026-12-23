@@ -2,6 +2,10 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## Unreleased · printing a design
+
+- The snapshot has 328 commands. `design.print` writes one file at a path the caller names, so it is in `agent_paths.WRITES` and goes through the folder gate like every other written file. `recovery.REPLAY_DENY` keeps the crash journal from writing the file a second time.
+
 ## Unreleased · design commands
 
 - The snapshot has 327 commands (`design.options`, `design.read`, `design.preview`, `design.ideas`, `design.make`); none takes a path. `design.make` replaces the garment as one undo step, so it carries the destructive hint, is in the test's `CHANGES_ONLY_THE_PROJECT`, and the crash journal repeats it (`recovery.py` :: `REPLAY_PREFIXES`).

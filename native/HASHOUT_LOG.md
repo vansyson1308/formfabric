@@ -2,6 +2,15 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## Unreleased · a pattern to sew at home
+
+- `ffb-design/src/print/` :: `kit` · a design as a PDF of A4 pages at true size, after a cover and sewing steps. It draws the same `pattern` the 3D garment is sewn from, so what is on screen is what is cut.
+- `print/template.rs` :: `template` · a piece across the middle becomes half a piece on the fold of the cloth, or two mirrored halves with 15 mm for a zip when it is the back of a garment that opens. The seam allowance follows the edge: 10 mm on seams, 7 mm where bias tape goes, 15 to 35 mm on hems by how curved they are.
+- `template.rs` :: `outward`, `without_loops`, `corner` · each edge is moved out on its own and then joined to its neighbours, because their allowances differ. Tight hollows, such as the back neck of a stand collar, would loop; the loops are cut out. The tests check on 600 random designs that no cutting line crosses itself or comes nearer than 6 mm to the sewing line.
+- `print/tile.rs` :: `sheet` · tries several widths and keeps the one with the fewest pages; pages with nothing on them are left out. `cloth` lays the pieces as they are cut, folded pieces at their full width, and rounds up.
+- `print/pdf.rs` · the few PDF operators a pattern needs. Text is a Type 3 font made from outlines in `glyphs.txt`, with a table back to Unicode, so Vietnamese prints without a font on the machine and stays searchable. Only the letters a file uses carry their outline.
+- `design_cmds.rs` :: `print` · drafts for the 3D body, for measures taken with a tape (`Body::from_tape`), or for common proportions. It changes nothing in the project.
+
 ## Unreleased · a design becomes a sewn garment
 
 - `design_cmds.rs` :: `Made`, `design.options` · says whether the open garment is `untouched` since `design.make`, and the cloth and colour it is worn in (`worn`, and the active colourway over it, as `design.make` keeps them). The mark is a hash of the garment without what draping, selecting and looking change; panels arranged by hand are told from a drape by the missing pose. It is kept for the session only: after a reopen nobody can tell, so it answers no and the screen asks.
