@@ -11,6 +11,9 @@ const POINT: f64 = 8.0;
 const DROP: f64 = 20.0;
 const SLANT: f64 = 0.24;
 
+/// How far the edge of a hood leans back at the top, so that it ends over the forehead and not over the eyes.
+const BROW: f64 = 32.0;
+
 fn blank(part: Part, outline: Outline, level: f64, half: f64, high: f64) -> Piece {
     Piece { part, side: 0, outline, level, widths: vec![(0.0, half), (high, half)], fan: None, notches: vec![("bottom", 0.0), ("bottom", 0.5), ("bottom", 1.0)], creases: Vec::new(), pleat: None }
 }
@@ -94,7 +97,7 @@ fn hood(form: &dyn Form, split: bool, level: f64, pieces: &mut Vec<Piece>, seams
     let at = pieces.len();
     let (fore, back) = (pieces[0].outline.length("neck_r"), pieces[1].outline.length("neck_l"));
     let long = fore + back;
-    let high = (b.height - b.y_shoulder) * 1.02 + 60.0;
+    let high = (b.height - b.y_shoulder) * 1.02 + 45.0;
     let deep = (0.43 * b.head).max(long * 0.96);
     // From the throat (x = 0) back to the nape; the crown is a quarter round. The lower edge bends, so it is drawn a
     // little shorter than the neck it is sewn to.
@@ -109,7 +112,7 @@ fn hood(form: &dyn Form, split: bool, level: f64, pieces: &mut Vec<Piece>, seams
     let r = 0.62 * deep;
     let bend = 0.552 * r;
     let outline = lower(f, k)
-        .curves("crown", &[[[long - 12.0, 0.25 * high], [deep, 0.35 * high], [deep, high - r]], [[deep, high - r + bend], [deep - r + bend, high], [deep - r, high]], [[(deep - r) * 0.6, high], [(deep - r) * 0.3, high - 2.0], [6.0, high - 12.0]]])
+        .curves("crown", &[[[long - 12.0, 0.25 * high], [deep, 0.35 * high], [deep, high - r]], [[deep, high - r + bend], [deep - r + bend, high], [deep - r, high]], [[(deep - r) * 0.6, high], [(deep - r) * 0.3 + 0.7 * BROW, high - 2.0], [BROW, high - 12.0]]])
         .line("face", [0.0, 0.0])
         .done();
     let piece = |side: i8, outline: Outline| Piece { part: Part::Hood, side, outline, level, widths: vec![(0.0, long), (high, deep)], fan: None, notches: vec![("bottom_f", 1.0)], creases: Vec::new(), pleat: None };
