@@ -1,7 +1,7 @@
 use crate::{Cut, Kind, Neck, NeckLine};
 
 use super::outline::{bezier, length, mid, Outline, Pen, P};
-use super::{lower, seam, sleeve, whole, Form, Part, Piece, Seam, Span, FRONT_SHARE};
+use super::{lower, seam, sleeve, whole, Form, Part, Piece, Seam, FRONT_SHARE};
 
 /// The heights of a bodice from its underarm line, and how far to the side its corners are.
 struct Frame {
@@ -211,13 +211,11 @@ fn collar(height: f64, level: f64, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam
     let edge = |i: usize| pieces[i].outline.length("neck_r");
     let (front, back) = (edge(0), edge(1));
     let half = front + back;
-    let outline = Pen::at([-half, 0.0]).line("bottom", [half, 0.0]).line("end_r", [half, height]).line("top", [-half, height]).line("end_l", [-half, 0.0]).done();
-    pieces.push(Piece { part: Part::Collar, side: 0, outline, level, widths: vec![(0.0, half), (height, half)], fan: None, notches: vec![("bottom", 0.5)] });
-    let (t0, t1) = (0.5 * back / half, 1.0 - 0.5 * back / half);
-    let bottom = |a: f64, b: f64| vec![Span { piece: at, edge: "bottom", part: Some((a, b)) }];
-    seams.push(seam("collar front", vec![whole(0, "neck_r"), whole(0, "neck_l")], bottom(t0, t1), false));
-    seams.push(seam("collar back right", vec![whole(1, "neck_r")], bottom(0.0, t0), false));
-    seams.push(seam("collar back left", vec![whole(1, "neck_l")], bottom(t1, 1.0), false));
+    let outline = Pen::at([-half, 0.0]).line("bottom_r", [-front, 0.0]).line("bottom", [front, 0.0]).line("bottom_l", [half, 0.0]).line("end_l", [half, height]).line("top", [-half, height]).line("end_r", [-half, 0.0]).done();
+    pieces.push(Piece { part: Part::Collar, side: 0, outline, level, widths: vec![(0.0, half), (height, half)], fan: None, notches: vec![("bottom", 0.0), ("bottom", 0.5), ("bottom", 1.0)] });
+    seams.push(seam("collar front", vec![whole(0, "neck_r"), whole(0, "neck_l")], vec![whole(at, "bottom")], false));
+    seams.push(seam("collar back right", vec![whole(1, "neck_r")], vec![whole(at, "bottom_r")], false));
+    seams.push(seam("collar back left", vec![whole(1, "neck_l")], vec![whole(at, "bottom_l")], false));
     seams.push(seam("collar closure", vec![whole(at, "end_l")], vec![whole(at, "end_r")], false));
 }
 

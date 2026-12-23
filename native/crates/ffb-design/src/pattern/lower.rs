@@ -1,7 +1,7 @@
 use crate::Cut;
 
 use super::outline::{mid, Outline, Pen, P};
-use super::{seam, whole, Form, Part, Piece, Seam, Span, FRONT_SHARE};
+use super::{seam, whole, Form, Part, Piece, Seam, FRONT_SHARE};
 
 const BAND: f64 = 36.0;
 const BACK_RISE: f64 = 22.0;
@@ -155,15 +155,13 @@ pub(crate) fn skirt(c: &Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
     let y_band = form.body().y_waist + 10.0;
     let mut pieces: Vec<Piece> = skirt_pieces(c, form, y_band - BAND, c.waist / 4.0).into();
     let half = 0.5 * c.waist;
-    let outline = Pen::at([-half, -BAND]).line("bottom", [half, -BAND]).line("end_r", [half, 0.0]).line("top", [-half, 0.0]).line("end_l", [-half, -BAND]).done();
-    pieces.push(Piece { part: Part::Waistband, side: 0, outline, level: y_band, widths: vec![(-BAND, half), (0.0, half)], fan: None, notches: vec![("bottom", 0.5)] });
     let front = c.waist / 4.0 + FRONT_SHARE;
-    let (t0, t1) = (0.5 - front / c.waist, 0.5 + front / c.waist);
-    let bottom = |a: f64, b: f64| vec![Span { piece: 2, edge: "bottom", part: Some((a, b)) }];
+    let outline = Pen::at([-half, -BAND]).line("bottom_r", [-front, -BAND]).line("bottom", [front, -BAND]).line("bottom_l", [half, -BAND]).line("end_l", [half, 0.0]).line("top", [-half, 0.0]).line("end_r", [-half, -BAND]).done();
+    pieces.push(Piece { part: Part::Waistband, side: 0, outline, level: y_band, widths: vec![(-BAND, half), (0.0, half)], fan: None, notches: vec![("bottom", 0.0), ("bottom", 0.5), ("bottom", 1.0)] });
     let mut seams: Vec<Seam> = sides(0, 1, ["side left", "side right"]).into();
-    seams.push(seam("waistband front", vec![whole(0, "top_r"), whole(0, "top_l")], bottom(t0, t1), true));
-    seams.push(seam("waistband back right", vec![whole(1, "top_r")], bottom(0.0, t0), true));
-    seams.push(seam("waistband back left", vec![whole(1, "top_l")], bottom(t1, 1.0), true));
+    seams.push(seam("waistband front", vec![whole(0, "top_r"), whole(0, "top_l")], vec![whole(2, "bottom")], true));
+    seams.push(seam("waistband back right", vec![whole(1, "top_r")], vec![whole(2, "bottom_r")], true));
+    seams.push(seam("waistband back left", vec![whole(1, "top_l")], vec![whole(2, "bottom_l")], true));
     seams.push(seam("waistband closure", vec![whole(2, "end_l")], vec![whole(2, "end_r")], false));
     (pieces, seams)
 }

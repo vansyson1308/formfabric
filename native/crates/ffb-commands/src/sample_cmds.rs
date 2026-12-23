@@ -142,6 +142,13 @@ pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Opt
         let r = dispatch(s, "sew.multi", &json!({"a": sa, "b": sb, "reversed": true}))?;
         seams.push(json!({"name": sd.name, "id": r["id"], "mismatch": r["mismatch"]}));
     }
+    let made: Vec<Value> = seams.iter().map(|x: &Value| x["id"].clone()).collect();
+    if draft.weld & 1 != 0 {
+        dispatch(s, "sew.stitch_rule", &json!({"seams": made, "spacing": spacing.unwrap_or(22.0)}))?;
+    }
+    if draft.weld & 2 != 0 {
+        dispatch(s, "sew.weld", &json!({"seams": made, "weld": true}))?;
+    }
     let fitter = fit::Fitter::new(info, draft);
     let before = s.garment.clone();
     let mut counts = Vec::new();

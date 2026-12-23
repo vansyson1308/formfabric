@@ -82,6 +82,7 @@ pub struct Draft {
     pub seams: Vec<SeamDraft>,
     pub report: Value,
     pub circles: bool,
+    pub weld: u8,
 }
 
 pub(super) fn span(panel: usize, run: &str) -> SpanRef {
@@ -482,7 +483,7 @@ pub fn tshirt(info: &Info) -> Draft {
         "cap_ease_percent": (cap_len / (ah_f + ah_b) - 1.0) * 100.0, "cap_height": ch, "hem_y": hem_y, "chest_line_y": y0,
         "shoulder_arcs": [sf, sb], "neck_arcs": [nf, nb]
     });
-    Draft { title: "Basic T-Shirt".into(), panels, seams, report, circles: false }
+    Draft { title: "Basic T-Shirt".into(), panels, seams, report, circles: false, weld: 0 }
 }
 
 fn skirt_outline(side: &[P2]) -> (Vec<DPt>, Vec<(String, usize, usize)>) {
@@ -550,7 +551,7 @@ pub fn skirt(info: &Info) -> Draft {
         p.d_top = MIN_D_TOP;
     }
     let report = json!({"waist": w, "hip": h, "waistband_length": wl, "hem_y": hem_y, "waist_y": info.y_waist, "hip_y": info.y_hip, "length_waist_to_hem": info.y_waist - hem_y});
-    Draft { title: "A-Line Skirt".into(), panels, seams, report, circles: false }
+    Draft { title: "A-Line Skirt".into(), panels, seams, report, circles: false, weld: 0 }
 }
 
 const MIN_D_TOP: f64 = 8.0;
@@ -622,5 +623,5 @@ pub fn dress(info: &Info) -> Draft {
         seam("shoulder -x", vec![span(0, "shoulder_l")], vec![span(1, "shoulder_r")], true),
     ];
     let report = json!({"bust": b, "waist": w, "hip": h, "hem_y": hem_y, "chest_line_y": y0, "waist_finished": 4.0 * waist_half});
-    Draft { title: "Sleeveless Dress".into(), panels: vec![front, back], seams, report, circles: false }
+    Draft { title: "Sleeveless Dress".into(), panels: vec![front, back], seams, report, circles: false, weld: 0 }
 }

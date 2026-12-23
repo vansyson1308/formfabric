@@ -73,12 +73,11 @@ impl Piece {
     }
 }
 
-/// A stretch of one piece's edge, whole or from one share of a straight edge to another.
+/// One edge of one piece.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Span {
     pub piece: usize,
     pub edge: &'static str,
-    pub part: Option<(f64, f64)>,
 }
 
 /// Two sides sewn together; the second runs against the first.
@@ -101,12 +100,12 @@ pub struct Pattern {
 impl Pattern {
     /// The length of one side of a seam.
     pub fn side(&self, spans: &[Span]) -> f64 {
-        spans.iter().map(|s| self.pieces[s.piece].outline.length(s.edge) * s.part.map_or(1.0, |(a, b)| b - a)).sum()
+        spans.iter().map(|s| self.pieces[s.piece].outline.length(s.edge)).sum()
     }
 }
 
 pub(crate) fn whole(piece: usize, edge: &'static str) -> Span {
-    Span { piece, edge, part: None }
+    Span { piece, edge }
 }
 
 pub(crate) fn seam(name: &'static str, a: Vec<Span>, b: Vec<Span>, meets: bool) -> Seam {

@@ -74,9 +74,9 @@ pub(crate) fn draft(pattern: &Pattern, info: &Info, title: String, lang: Lang) -
             }
         })
         .collect();
-    let spans = |list: &[ffb_design::Span]| list.iter().map(|s| SpanRef { panel: s.piece, run: s.edge.to_string(), t: s.part }).collect();
+    let spans = |list: &[ffb_design::Span]| list.iter().map(|s| SpanRef { panel: s.piece, run: s.edge.to_string(), t: None }).collect();
     let seams = pattern.seams.iter().map(|s| SeamDraft { name: s.name.to_string(), a: spans(&s.a), b: spans(&s.b), fix: s.meets }).collect();
-    Draft { title, panels, seams, report: Value::Null, circles: std::env::var("FFB_CIRCLES").is_ok() }
+    Draft { title, panels, seams, report: Value::Null, circles: false, weld: std::env::var("FFB_WELD").map_or(3, |x| x.parse().unwrap_or(0)) }
 }
 
 /// Where each panel goes on the pattern table: side by side with their tops level, so that none covers another.
