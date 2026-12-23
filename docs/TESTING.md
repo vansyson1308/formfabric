@@ -25,7 +25,7 @@ An unknown layer exits with code 2 and a sentence that names the layers.
 | unit | vitest, happy-dom | `frontend/tests/unit/` | exported interface functions and stores, no browser |
 | engine | pytest | `backend/tests/` | the real FastAPI app in process, with a temporary data folder, a temporary home folder and stand-ins for the agent programs |
 
-Not covered yet: the native Rust workspace in `native/` has no tests in this version, and neither has the desktop shell in `src-tauri/`.
+`native/crates/ffb-design` has its own tests beside its code (`cargo test -p ffb-design`), because it takes values and gives values. Not covered yet: the other crates of the native Rust workspace, and the desktop shell in `src-tauri/`.
 
 ## Where a lane's tests live
 

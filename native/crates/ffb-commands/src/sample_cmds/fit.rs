@@ -6,6 +6,10 @@ use super::info::{add, at_arc, len, lerp, mul, sub, Info, V, RING_N};
 const SUPPORT: f64 = 90.0;
 const MIN_D: f64 = 7.0;
 const ROOT_AXIAL: f64 = 6.0;
+/// How far below the underarm a long sleeve is spanned from its armhole before it follows the arm.
+const UPPER: f64 = 140.0;
+/// How much a stand collar leans in to the neck as it rises.
+const LEAN: f64 = 0.12;
 
 struct Loft {
     sign: f64,
@@ -21,6 +25,7 @@ struct Loft {
     hw: f64,
     ls: f64,
     pub cuff: f64,
+    widths: Vec<(f64, f64)>,
 }
 
 pub struct Fitter<'a> {
@@ -28,6 +33,7 @@ pub struct Fitter<'a> {
     draft: &'a Draft,
     corr: Vec<Vec<(P2, V)>>,
     lofts: Vec<Option<Loft>>,
+    rim: Vec<V>,
 }
 
 fn at_frac(poly: &[P2], tau: f64) -> P2 {
@@ -57,14 +63,27 @@ fn interp_table(xs: &[f64], ys: &[f64], x: f64) -> f64 {
     ys[ys.len() - 1]
 }
 
+fn width_at(widths: &[(f64, f64)], y: f64) -> f64 {
+    interp_table(&widths.iter().map(|w| w.0).collect::<Vec<_>>(), &widths.iter().map(|w| w.1).collect::<Vec<_>>(), y)
+}
+
+fn unfan(p: &PanelDraft, q: P2) -> P2 {
+    let Some(r) = p.fan else { return q };
+    let reach = q[0].hypot(r - q[1]);
+    [q[0].atan2(r - q[1]) * reach, r - reach]
+}
+
 impl<'a> Fitter<'a> {
     pub fn new(info: &'a Info, draft: &'a Draft) -> Fitter<'a> {
         let n = draft.panels.len();
-        let mut f = Fitter { info, draft, corr: vec![Vec::new(); n], lofts: (0..n).map(|_| None).collect() };
+        let mut f = Fitter { info, draft, corr: vec![Vec::new(); n], lofts: (0..n).map(|_| None).collect(), rim: Vec::new() };
         f.build_corrections();
         for i in 0..n {
             if draft.panels[i].kind == Kind::Sleeve {
                 f.lofts[i] = f.build_loft(i);
+            }
+            if draft.panels[i].kind == Kind::Collar {
+                f.rim = f.build_rim();
             }
         }
         f
@@ -101,6 +120,7 @@ impl<'a> Fitter<'a> {
 
     fn base(&self, pi: usize, q: P2) -> V {
         let p = &self.draft.panels[pi];
+        let q = unfan(p, q);
         let y_w = if q[1] > 0.0 && p.march { self.info.march_up(p.y0, q[1], q[0], p.back, &|v| self.d_at(p, v)) } else { p.y0 + q[1] };
         let ring_y = match p.hip_clamp {
             Some(c) if y_w < c => c,
@@ -275,7 +295,8 @@ impl<'a> Fitter<'a> {
             }
         }
         let (down, front_dir) = (arm.down, arm.front);
-        let radius = sl.hw / std::f64::consts::TAU;
+        let (hw, ls) = if sl.widths.is_empty() || sl.ls <= UPPER { (sl.hw, sl.ls) } else { (width_at(&sl.widths, -UPPER), UPPER) };
+        let radius = hw / std::f64::consts::TAU;
         let mut best = (f64::MAX, 100.0);
         let mut t = 60.0;
         while t < arm.length + 120.0 {
@@ -286,7 +307,7 @@ impl<'a> Fitter<'a> {
                 let th = std::f64::consts::TAU * f;
                 let r = add(c, add(mul(down, radius * th.cos()), mul(front_dir, radius * th.sin())));
                 let xn = interp_table(&cap_f, &cap_x, f);
-                let pat = interp_table(&cap_x, &cap_y, xn) + sl.ls;
+                let pat = interp_table(&cap_x, &cap_y, xn) + ls;
                 err += (len(sub(*l, r)) - pat).powi(2);
             }
             if err < best.0 {
@@ -295,13 +316,16 @@ impl<'a> Fitter<'a> {
             t += 2.0;
         }
         let centre = add(arm.shoulder, mul(arm.axis, best.1));
-        Some(Loft { sign: sl.sign, table, centre, a: down, b: front_dir, radius, cap_x, cap_y, cap_f, bw: sl.bw, hw: sl.hw, ls: sl.ls, cuff: best.1 })
+        Some(Loft { sign: sl.sign, table, centre, a: down, b: front_dir, radius, cap_x, cap_y, cap_f, bw: sl.bw, hw, ls, cuff: best.1, widths: sl.widths.clone() })
     }
 
     fn sleeve(&self, pi: usize, q: P2) -> V {
         let Some(l) = self.lofts[pi].as_ref() else { return [0.0; 3] };
         let x = if l.sign < 0.0 { l.bw - q[0] } else { q[0] };
         let y = q[1];
+        if y < -l.ls && !l.widths.is_empty() {
+            return self.lower_sleeve(l, x, y);
+        }
         let (xl, xr) = if y >= 0.0 {
             (0.0, l.bw)
         } else {
@@ -324,9 +348,56 @@ impl<'a> Fitter<'a> {
         self.push_out(lerp(top, ring, t), 1.5)
     }
 
+    /// The part of a long sleeve that lies in rings round the arm, on past the elbow.
+    fn lower_sleeve(&self, l: &Loft, x: f64, y: f64) -> V {
+        let Some(arm) = self.info.arms.iter().find(|a| a.sign == l.sign) else { return [0.0; 3] };
+        let width = width_at(&l.widths, y);
+        let share = ((x - 0.5 * (l.bw - width)) / width.max(1.0)).clamp(0.0, 1.0);
+        let upper = interp_table(&l.cap_x, &l.cap_f, share * l.bw);
+        let past = -y - l.ls;
+        let even = (past / 120.0).clamp(0.0, 1.0);
+        self.push_out(arm.ring(upper + (share - upper) * even, width / std::f64::consts::TAU, l.cuff + past), 1.5)
+    }
+
+    /// The sewn neck edge from the centre back over the wearer's right to the front and on round the left.
+    fn build_rim(&self) -> Vec<V> {
+        let mut out: Vec<V> = Vec::new();
+        for (panel, run) in [(1, "neck_r"), (0, "neck_l"), (0, "neck_r"), (1, "neck_l")] {
+            let mut line = self.draft.panels[panel].run_poly(run, None);
+            line.reverse();
+            out.extend((0..=32).skip(usize::from(!out.is_empty())).map(|k| self.torso(panel, at_frac(&line, f64::from(k) / 32.0))));
+        }
+        out
+    }
+
+    fn collar(&self, pi: usize, q: P2) -> V {
+        let p = &self.draft.panels[pi];
+        let half = p.side_sum.first().map_or(1.0, |s| s.1);
+        if self.rim.len() < 2 {
+            return self.torso(pi, q);
+        }
+        let share = ((q[0] + half) / (2.0 * half)).clamp(0.0, 1.0);
+        let total: f64 = self.rim.windows(2).map(|w| len(sub(w[1], w[0]))).sum();
+        let mut left = share * total;
+        let mut at = self.rim[self.rim.len() - 1];
+        for w in self.rim.windows(2) {
+            let l = len(sub(w[1], w[0]));
+            if left <= l {
+                at = lerp(w[0], w[1], left / l.max(1e-9));
+                break;
+            }
+            left -= l;
+        }
+        let mean = mul(self.rim.iter().fold([0.0; 3], |a, b| add(a, *b)), 1.0 / self.rim.len() as f64);
+        let inward = [(mean[0] - at[0]) * LEAN, 0.0, (mean[2] - at[2]) * LEAN];
+        let rise = q[1] / 35.0;
+        self.push_out(add(at, [inward[0] * rise, q[1], inward[2] * rise]), 1.5)
+    }
+
     pub fn point(&self, pi: usize, q: P2) -> V {
         match self.draft.panels[pi].kind {
             Kind::Sleeve => self.sleeve(pi, q),
+            Kind::Collar => self.collar(pi, q),
             Kind::Leg => match &self.draft.panels[pi].leg {
                 Some(leg) => self.push_out(super::legs::place(self.info, &self.draft.panels[pi], leg, q), 1.5),
                 None => [0.0; 3],

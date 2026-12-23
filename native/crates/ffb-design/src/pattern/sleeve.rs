@@ -1,0 +1,86 @@
+use crate::Cut;
+
+use super::outline::{bezier, length, mid, Outline, Pen, P};
+use super::{bodice, seam, whole, Form, Part, Piece, Seam};
+
+const CAP_EASE: f64 = 1.02;
+/// The least length of a sleeve under the arm, and the least height of its cap.
+const UNDER: f64 = 25.0;
+const LEAST_RISE: f64 = 50.0;
+
+/// Half a sleeve cap from the underarm up to the shoulder, for half a width and a height.
+fn cap(half: f64, rise: f64) -> [P; 4] {
+    [[0.0, 0.0], [0.30 * half, 0.10 * rise], [0.55 * half, 0.98 * rise], [half, rise]]
+}
+
+fn cap_length(half: f64, rise: f64) -> f64 {
+    let p = cap(half, rise);
+    length(&(0..=48).map(|k| bezier(p, f64::from(k) / 48.0)).collect::<Vec<_>>())
+}
+
+/// Sets a pair of sleeves into the armholes of pieces 0 and 1. The cap is as high as its edge needs to fill the
+/// armhole with two percent to ease in; a sleeve shorter than that gets a lower and wider cap.
+pub(crate) fn set_in(c: &mut Cut, form: &dyn Form, _fit: f64, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
+    let (front, back) = bodice::armholes(pieces);
+    let edge = 0.5 * (front + back) * CAP_EASE;
+    c.sleeve_top = c.sleeve_top.min(0.96 * 2.0 * edge);
+    let half = 0.5 * c.sleeve_top;
+    let (mut low, mut high) = (0.0, 500.0);
+    for _ in 0..50 {
+        let m = 0.5 * (low + high);
+        if cap_length(half, m) < edge { low = m } else { high = m }
+    }
+    let mut rise = 0.5 * (low + high);
+    let mut half = half;
+    let most = (c.sleeve - UNDER).max(LEAST_RISE);
+    if rise > most {
+        let (mut low, mut high) = (half, edge);
+        for _ in 0..50 {
+            let m = 0.5 * (low + high);
+            if cap_length(m, most) < edge { low = m } else { high = m }
+        }
+        c.sleeve_hem += 2.0 * (0.5 * (low + high) - half);
+        half = 0.5 * (low + high);
+        c.sleeve_top = 2.0 * half;
+        rise = most;
+    }
+    let below = (c.sleeve - rise).max(UNDER);
+    c.sleeve = rise + below;
+    let hem = 0.5 * c.sleeve_hem;
+    let wide = hem > half + 5.0;
+    let elbow = (wide && below > 180.0).then(|| [half * 0.98, -0.5 * below]);
+    let foot_rise = if wide { let dx = hem - half; let l = if elbow.is_some() { 0.5 * below } else { below }; l - (l * l - dx.min(0.7 * l).powi(2)).sqrt() } else { 0.0 };
+    let foot = [hem, foot_rise - below];
+    let left = |p: P| [-p[0], p[1]];
+    let mut pen = Pen::at(left(foot));
+    pen = if foot_rise < 1.5 { pen.line("hem", foot) } else { pen.curves("hem", &bodice::hem_parts(hem, -below, foot_rise, 2.0 * foot_rise / hem)) };
+    let mut up: Vec<P> = elbow.into_iter().collect();
+    up.push([half, 0.0]);
+    pen = pen.through("side_r", &up);
+    let halves = |p: [P; 4]| {
+        let (ab, bc, cd) = (mid(p[0], p[1], 0.5), mid(p[1], p[2], 0.5), mid(p[2], p[3], 0.5));
+        let (x, y) = (mid(ab, bc, 0.5), mid(bc, cd, 0.5));
+        [[ab, x, mid(x, y, 0.5)], [y, cd, p[3]]]
+    };
+    let from_left = cap(half, rise).map(|p| [p[0] - half, p[1]]);
+    let climb = halves(from_left.map(left));
+    let fall = halves([from_left[3], from_left[2], from_left[1], from_left[0]]);
+    pen = pen.curves("cap_b", &climb).curves("cap_f", &fall);
+    let mut down: Vec<P> = elbow.into_iter().map(left).collect();
+    down.push(left(foot));
+    let outline: Outline = pen.through("side_l", &down).done();
+    let level = form.shoulder()[1] - rise;
+    let mut widths = vec![(-below, hem), (0.0, half)];
+    if let Some(e) = elbow {
+        widths.insert(1, (e[1], e[0]));
+    }
+    let piece = |side: i8, outline: Outline| Piece { part: Part::Sleeve, side, outline, level, widths: widths.clone(), fan: None, notches: vec![("cap_b", 1.0), ("cap_b", 0.5)] };
+    let at = pieces.len();
+    pieces.push(piece(1, outline.clone()));
+    pieces.push(piece(-1, outline.flipped()));
+    for (i, names, front, back) in [(at, ["sleeve left", "armhole front left", "armhole back left"], "armhole_r", "armhole_l"), (at + 1, ["sleeve right", "armhole front right", "armhole back right"], "armhole_l", "armhole_r")] {
+        seams.push(seam(names[0], vec![whole(i, "side_l")], vec![whole(i, "side_r")], false));
+        seams.push(seam(names[1], vec![whole(i, "cap_f")], vec![whole(0, front)], false));
+        seams.push(seam(names[2], vec![whole(i, "cap_b")], vec![whole(1, back)], false));
+    }
+}

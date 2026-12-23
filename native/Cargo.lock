@@ -355,6 +355,7 @@ dependencies = [
  "ffb-anim",
  "ffb-body",
  "ffb-core",
+ "ffb-design",
  "ffb-fabric",
  "ffb-gpu",
  "ffb-io",

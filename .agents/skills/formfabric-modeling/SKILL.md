@@ -40,11 +40,12 @@ The tool reference below is generated from the engine's command registry by `./f
 
 ## Sewing and draping
 
-1. Fastest start: `sample_list`, then `sample_load` with `name` tshirt, skirt or dress and `force` true (it replaces an unsaved project; ask first). It drafts the panels, sews them, loads the default body and places the panels.
-2. Own patterns: draft the panels, then `sew_segment` (one outline segment to another), `sew_multi` or `sew_auto`; `sew_check` reports length mismatches before the drape. Assign a fabric with `fabric_presets`, `fabric_create` and `fabric_assign`; `body_load_default` brings a body and `place_panel` or `arrange_place` puts panels around it.
-3. Drape: `sim_reset` (frame zero, placed state), then `sim_step` with `frames` (about 60 to 120 settles a sample) or `sim_start` and `sim_stop` for a background run; `sim_state` reports the frame, vertex count and seam gap. Pins (`pin_add`) hold points; `sim_settings` with `preset` fast, normal, quality or final trades speed for accuracy.
-4. Look at it: `map_show` streams strain, stress, pressure, fit or thickness maps; `map_stats` returns numbers without changing the display.
-5. Every change from the window or an agent shares the one document, so tell the person before `sample_load` with `force` replaces it.
+1. From what the person wants: pass their own words to `design_read` (Vietnamese or English), show them its `summary` and `changes`, then `design_make` with the returned `design`, `colour` and `cloth`. `design_ideas` offers variations, and `design_read` again changes the design on screen ('longer, less full'). `design_make` replaces the garment as one undo step; say so first when the open garment is not a design.
+2. Fastest start: `sample_list`, then `sample_load` with `name` tshirt, skirt or dress and `force` true (it replaces an unsaved project; ask first). It drafts the panels, sews them, loads the default body and places the panels.
+3. Own patterns: draft the panels, then `sew_segment` (one outline segment to another), `sew_multi` or `sew_auto`; `sew_check` reports length mismatches before the drape. Assign a fabric with `fabric_presets`, `fabric_create` and `fabric_assign`; `body_load_default` brings a body and `place_panel` or `arrange_place` puts panels around it.
+4. Drape: `sim_reset` (frame zero, placed state), then `sim_step` with `frames` (about 60 to 120 settles a sample) or `sim_start` and `sim_stop` for a background run; `sim_state` reports the frame, vertex count and seam gap. Pins (`pin_add`) hold points; `sim_settings` with `preset` fast, normal, quality or final trades speed for accuracy.
+5. Look at it: `map_show` streams strain, stress, pressure, fit or thickness maps; `map_stats` returns numbers without changing the display.
+6. Every change from the window or an agent shares the one document, so tell the person before `sample_load` with `force` replaces it.
 
 ## Exporting and the Live Link
 
@@ -65,9 +66,9 @@ Generated from the engine's command registry (formfabric 0.66.0) by `./formfabri
 
 - Engine: `system_info`, `system_capabilities`
 - Files: `file_new`, `file_save`, `file_open`, `sample_list`, `sample_load`, `exchange_import_dxf`, `exchange_export_dxf`, `snapshot_save`, `snapshot_list`, `snapshot_restore`, `snapshot_remove`, `library_list`, `library_add`, `library_insert`, `library_remove`, `library_roots`, `library_set_roots`, `component_save`
+- Pattern: `design_options`, `design_read`, `design_preview`, `design_ideas`, `design_make`, `pattern_get`, `pattern_select`, `pattern_measure`, `pattern_snap`, `pattern_draw_panel`, `pattern_rectangle`, `pattern_ellipse`, `pattern_inner_shape`, `pattern_inner_line`, `pattern_move_point`, `pattern_set_handle`, `pattern_add_point`, `pattern_split_line`, `pattern_delete_point`, `pattern_set_point_kind`, `pattern_curvature`, `pattern_smooth`, `pattern_transform`, `pattern_duplicate`, `pattern_delete`, `pattern_rename`, `pattern_set_props`, `pattern_begin_drag`, `pattern_end_drag`, `pattern_seam_allowance`, `pattern_offset_outline`, `pattern_notch_add`, `pattern_notch_set`, `pattern_notch_delete`, `pattern_grain_line`, `pattern_set_inner`, `pattern_segment_lengths`, `pattern_match_length`, `pattern_validate`, `pattern_cut`, `pattern_dart`, `pattern_slash_spread`, `pattern_unfold`, `pattern_spiral`, `pattern_trace`, `pattern_mirror_link`, `pattern_instance`, `pattern_unlink`, `generate_skirt`, `generate_list`, `generate_update`, `generate_detach`, `grade_rule_add`, `grade_rule_remove`, `grade_apply`, `grade_fit`, `grade_report`, `grade_auto`, `panel_state`, `styleline_add`, `styleline_set`, `styleline_remove`, `styleline_list`, `styleline_list3d`, `tight_cut`, `tight_set`, `tight_list`, `tight_clear`, `style_copy`, `style_merge`, `style_create`, `style_update`, `style_delete`, `style_list`, `print_add`, `print_set`, `print_delete`, `component_create`, `component_list`, `component_insert`, `component_swap`, `component_join`, `component_check`, `component_remove`, `component_sample`
 - History: `history_undo`, `history_redo`, `history_list`
 - Viewing: `view_units`, `mesh_get`, `mesh_stats`, `map_show`, `map_stats`, `compare_snapshot`, `compare_set`, `compare_clear`, `compare_get`, `measure3d_add`, `measure3d_remove`, `measure3d_list`, `viz_get`, `stage_set`, `light_add`, `light_set`, `light_remove`, `view_save`, `view_remove`, `fur_add`, `fur_set`, `fur_remove`, `scene_tree`
-- Pattern: `pattern_get`, `pattern_select`, `pattern_measure`, `pattern_snap`, `pattern_draw_panel`, `pattern_rectangle`, `pattern_ellipse`, `pattern_inner_shape`, `pattern_inner_line`, `pattern_move_point`, `pattern_set_handle`, `pattern_add_point`, `pattern_split_line`, `pattern_delete_point`, `pattern_set_point_kind`, `pattern_curvature`, `pattern_smooth`, `pattern_transform`, `pattern_duplicate`, `pattern_delete`, `pattern_rename`, `pattern_set_props`, `pattern_begin_drag`, `pattern_end_drag`, `pattern_seam_allowance`, `pattern_offset_outline`, `pattern_notch_add`, `pattern_notch_set`, `pattern_notch_delete`, `pattern_grain_line`, `pattern_set_inner`, `pattern_segment_lengths`, `pattern_match_length`, `pattern_validate`, `pattern_cut`, `pattern_dart`, `pattern_slash_spread`, `pattern_unfold`, `pattern_spiral`, `pattern_trace`, `pattern_mirror_link`, `pattern_instance`, `pattern_unlink`, `generate_skirt`, `generate_list`, `generate_update`, `generate_detach`, `grade_rule_add`, `grade_rule_remove`, `grade_apply`, `grade_fit`, `grade_report`, `grade_auto`, `panel_state`, `styleline_add`, `styleline_set`, `styleline_remove`, `styleline_list`, `styleline_list3d`, `tight_cut`, `tight_set`, `tight_list`, `tight_clear`, `style_copy`, `style_merge`, `style_create`, `style_update`, `style_delete`, `style_list`, `print_add`, `print_set`, `print_delete`, `component_create`, `component_list`, `component_insert`, `component_swap`, `component_join`, `component_check`, `component_remove`, `component_sample`
 - Simulation: `mesh_build`, `arrange_place`, `arrange_reset`, `sim_start`, `sim_stop`, `sim_toggle`, `sim_step`, `sim_reset`, `sim_settings`, `sim_state`, `sim_positions`, `sim_compare`, `pin_add`, `pin_remove`, `pin_clear`, `sim_grab`, `sim_apply`, `sim_pinch`, `refit`, `sim_settle`, `pin_anchor`, `drape_bake`, `drape_bake_clear`, `drape_conform`, `motion_check`, `hair_check`, `hair_clear`, `place_panel`, `place_reset`, `wind_set`, `pin_box`, `pin_lasso`, `fold_place`, `body_tape`, `fitshell_set`, `fitshell_get`
 - Fabrics: `fabric_presets`, `fabric_list`, `fabric_create`, `fabric_update`, `fabric_duplicate`, `fabric_delete`, `fabric_assign`, `fabric_set_default`, `fabric_lab`, `fabric_export`, `fabric_import`, `colorway_create`, `colorway_update`, `colorway_delete`, `colorway_activate`, `fabric_copy`, `fabric_merge`, `fabric_order`, `fabric_drape_test`
 - Sewing: `sew_segment`, `sew_free`, `sew_multi`, `sew_edit`, `sew_flip`, `sew_delete`, `sew_list`, `sew_check`, `sew_bindings`, `tack_add`, `tack_delete`, `sew_pleat`, `sew_gather`, `sew_weld`, `sew_stitch_rule`, `pleat_stitch_add`, `pleat_stitch_delete`, `sew_edge_attach_add`, `sew_edge_attach_remove`, `sew_auto`, `button_add`, `buttonhole_add`, `button_fasten`, `hardware_move`, `hardware_delete`, `zipper_add`, `zipper_set`, `zipper_delete`, `stitch_add`, `stitch_set`, `stitch_delete`, `fray_add`, `finish_add`, `finish_set`, `finish_delete`, `sew_rip`, `sew_mend`, `quilt_make`, `trim_import`, `trim_debug`
@@ -131,6 +132,62 @@ Replace the garment with a sample drafted on the given or current body: the patt
 - `force`: boolean; default false; Replace a project that has unsaved edits. Without it the call fails with the code unsaved_changes so the caller can ask the user to confirm.
 - `name`: string (tshirt | skirt | dress | trousers | shorts); required; Sample garment, as listed by sample.list.
 - `particle_distance`: number; range 4 to 40; Simulation particle spacing of every panel in millimetres; default 22. Smaller gives finer folds and costs time (about four times the points at half the spacing).
+
+Note: removes or replaces (undoable).
+
+### design_options
+
+The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, and its number of panels.
+
+- `lang`: string (en | vi); default "en"; Language of the labels, reasons and names in the result.
+
+Note: read-only.
+
+### design_read
+
+Turn a sentence in Vietnamese or English into a design, or change the design on screen with one ('dài hơn, cổ thuyền'). Returns what design.preview returns, with the words that were understood (heard), those the app cannot make yet (later) and those it did not understand (unheard), and any colour, cloth and body measurements named. Works without a model or a network. Changes nothing in the project; design.make makes the garment.
+
+- `body`: integer; range 1 to inf; Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.
+- `design`: object; The design on screen, which a change starts from. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.; fields fit, flare, kind, length, neck, neck_depth, opening, sleeve, sleeve_flare, slit, stretch, waist
+- `lang`: string (en | vi); default "en"; Language of the labels, reasons and names in the result.
+- `text`: string; required; What the person wants, in their own words, in Vietnamese (with or without marks) or English: 'áo dài đỏ cổ thuyền tay loe', 'knee length red dress', or a change such as 'dài hơn, bớt xoè'.
+
+Note: read-only.
+
+### design_preview
+
+Check a design on the body and draw its front view, without making it: the design with the fewest and smallest changes that let a person breathe, sit, walk and get into it, the reasons for those changes, tips, finished sizes in millimetres, a one-line description, and the strokes of a flat sketch (x to the right of the centre line, y up from the floor, millimetres).
+
+- `body`: integer; range 1 to inf; Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.
+- `design`: object; The design to look at. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.; fields fit, flare, kind, length, neck, neck_depth, opening, sleeve, sleeve_flare, slit, stretch, waist
+- `hold`: string (length | fit | sleeve | sleeve_flare | neck_depth | waist | flare | slit); The knob the person is moving: a repair changes the others first.
+- `lang`: string (en | vi); default "en"; Language of the labels, reasons and names in the result.
+
+Note: read-only.
+
+### design_ideas
+
+Several wearable designs that differ from each other as much as they can around a starting design, each as design.preview returns it. Repeatable with seed; spread says how far they go.
+
+- `body`: integer; range 1 to inf; Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.
+- `count`: integer; default 6; range 1 to 24; How many.
+- `design`: object; Where the ideas start from. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.; fields fit, flare, kind, length, neck, neck_depth, opening, sleeve, sleeve_flare, slit, stretch, waist
+- `lang`: string (en | vi); default "en"; Language of the labels, reasons and names in the result.
+- `seed`: integer; default 1; range 0 to 1000000000; The same seed gives the same ideas; another seed gives others.
+- `spread`: number; default 0.5; range 0 to 1; How far from the start: 0 stays close, 1 goes anywhere.
+
+Note: read-only.
+
+### design_make
+
+Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. The project remembers the design, so design.preview and design.read can go on from it.
+
+- `body`: integer; range 1 to inf; Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.
+- `cloth`: string (cotton_poplin_shirting | cotton_twill | denim_heavy_finished | linen | wool_suiting_worsted | wool_coating | silk_charmeuse_crepe | chiffon_georgette | polyester_taffeta | cotton_jersey_knit | rib_knit | fleece | spandex_stretch_jersey | leather_garment | canvas_cotton); Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton.
+- `colour`: string; Cloth colour as #rrggbb.
+- `design`: object; The design to make. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.; fields fit, flare, kind, length, neck, neck_depth, opening, sleeve, sleeve_flare, slit, stretch, waist
+- `lang`: string (en | vi); default "en"; Language of the labels, reasons and names in the result.
+- `particle_distance`: number; range 4 to 40; Simulation particle spacing of every panel in millimetres; default 22.
 
 Note: removes or replaces (undoable).
 

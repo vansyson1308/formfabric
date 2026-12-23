@@ -154,6 +154,11 @@ pub(crate) fn reserve_trash(s: &Session, orphans: &[String]) -> Result<(), Comma
     Ok(())
 }
 
+/// Makes sure that undo can keep all the animation data of the open garment when another takes its place.
+pub(crate) fn reserve_all(s: &Session) -> Result<(), CommandError> {
+    reserve_trash(s, &referenced(s))
+}
+
 fn sweep(s: &mut Session) {
     let names = referenced(s);
     let mut moved = Vec::new();
@@ -186,12 +191,15 @@ fn sweep(s: &mut Session) {
 }
 
 pub(crate) fn after_change(session: &mut Session, command: &str) {
-    if command.starts_with("file.") || command == "sample.load" {
+    let fresh = command.starts_with("file.") || command == "sample.load";
+    if fresh || command == "design.make" {
         session.anim.cancel.store(true, Ordering::Release);
         session.anim.cancel = Arc::new(AtomicBool::new(false));
         session.anim.playing.store(false, Ordering::Release);
         session.anim.play_generation.fetch_add(1, Ordering::AcqRel);
-        session.anim.trash.clear();
+        if fresh {
+            session.anim.trash.clear();
+        }
         session.anim.play_data = None;
         session.anim.job = Arc::new(Mutex::new(Job::default()));
     }
