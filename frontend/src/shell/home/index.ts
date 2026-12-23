@@ -22,6 +22,7 @@ export interface HomeHooks {
   recentChanged(): void;
   preferences(): void;
   agents(): void;
+  design(): void;
   demo(id: DemoId): void;
   hasGarment(): boolean;
   autoShow(): boolean;
@@ -118,6 +119,7 @@ export class Home {
 <nav class="cv-home-nav">
 <div class="cv-home-brand">${brandMark(26)}FormFabric <span translate="no">by nodemode.ai</span></div>
 <button class="cv-home-nav-item is-active" type="button" data-v="start">${icon('panel', 16)}<span>${t('Start')}</span></button>
+<button class="cv-home-nav-item" type="button" data-a="design">${icon('pen', 16)}<span>${t('Design a garment')}</span></button>
 <button class="cv-home-nav-item" type="button" data-v="recent">${icon('history', 16)}<span>${t('Recent garments')}</span><span class="cv-badge is-count cv-garment-count">0</span></button>
 <button class="cv-home-nav-item" type="button" data-v="templates">${icon('template', 16)}<span>${t('Templates')}</span><span class="cv-badge is-count cv-tpl-count">0</span></button>
 <button class="cv-home-nav-item" type="button" data-v="trash">${icon('delete', 16)}<span>${t('Trash')}</span><span class="cv-badge is-count cv-trash-count">0</span></button>
@@ -138,12 +140,18 @@ export class Home {
 <div class="cv-home-confirm" role="alertdialog" aria-live="assertive" hidden><span class="cv-home-confirm-text"></span><button class="cv-btn cv-btn-sm" type="button" data-a="confirm-no">${t('Cancel')}</button><button class="cv-btn cv-btn-sm cv-btn-danger" type="button" data-a="confirm-yes"></button></div>
 <div data-page="start">
 <div class="cv-home-head"><div><h1 class="cv-home-title"></h1><p class="cv-home-sub">${t('Open a garment, bring in a pattern, or start from a template.')}</p></div><div class="cv-home-head-actions"><button class="cv-btn" type="button" data-a="open">${icon('folderOpen', 14)}${t('Open file')}</button><button class="cv-btn" type="button" data-a="blank">${icon('newFile', 14)}${t('Blank garment')}</button></div></div>
-<div class="cv-home-hero">
+<div class="cv-home-hero is-design">
+<span class="cv-home-hero-icon">${icon('pen', 26)}</span>
+<div class="cv-home-hero-text"><div class="cv-home-hero-title">${t('Design a garment')}</div>
+<div class="cv-home-hero-sub">${t('Describe it in your own words or move a few sliders. FormFabric draws the pattern to the measurements of the body, sews it, and makes sure a person can wear it.')}</div></div>
+<div class="cv-home-hero-actions"><button class="cv-btn cv-btn-primary" type="button" data-a="design">${icon('pen', 14)}${t('Start designing')}</button></div>
+</div>
+<div class="cv-home-hero is-file">
 <span class="cv-home-hero-icon">${icon('inbox', 26)}</span>
 <div class="cv-home-hero-text"><div class="cv-home-hero-title">${t('Start from your pattern')}</div>
 <div class="cv-home-hero-sub">${t('Drop a garment project or a DXF pattern here, or choose a file. FormFabric opens it, ready to sew, drape and fit on a body. Your agent can take it from there.')}</div>
 <div class="cv-home-formats" translate="no"><span class="cv-home-format">FFBRC</span><span class="cv-home-format">DXF-AAMA</span><span class="cv-home-format">DXF</span></div></div>
-<div class="cv-home-hero-actions"><button class="cv-btn cv-btn-primary" type="button" data-a="choose">${icon('upload', 14)}${t('Choose a file')}</button><button class="cv-btn cv-btn-ghost" type="button" data-a="agents">${icon('agent', 14)}${t('Use your agent')}</button></div>
+<div class="cv-home-hero-actions"><button class="cv-btn" type="button" data-a="choose">${icon('upload', 14)}${t('Choose a file')}</button><button class="cv-btn cv-btn-ghost" type="button" data-a="agents">${icon('agent', 14)}${t('Use your agent')}</button></div>
 </div>
 <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">${t('Recent garments')}</h2><button class="cv-btn cv-btn-ghost cv-btn-sm" type="button" data-v="recent">${t('See all')}</button></div><div class="cv-card-grid cv-recent-grid"><button class="cv-card is-skeleton" type="button" tabindex="-1" data-key="__skeleton" aria-hidden="true"><span class="cv-card-preview"></span><span class="cv-card-body"><span class="cv-card-name">&nbsp;</span><span class="cv-card-meta">&nbsp;</span></span></button><button class="cv-card is-empty" type="button" tabindex="-1" hidden><span class="cv-card-preview is-blank">${icon('panel', 28)}</span><span class="cv-card-body"><span class="cv-card-name">${t('No garments yet')}</span><span class="cv-card-meta">${t('Start from your pattern or a template')}</span></span></button></div></section>
 ${demos}
@@ -276,6 +284,7 @@ ${demos}
       else if (a === 'open') this.hooks.openFile();
       else if (a === 'choose') this.pick();
       else if (a === 'prefs') this.hooks.preferences();
+      else if (a === 'design') this.hooks.design();
       else if (a === 'agents') this.hooks.agents();
       else if (a === 'back') this.leave();
       else if (a === 'local') toast(t('Your garments, fabrics and bodies stay on this computer.'));
@@ -321,7 +330,7 @@ ${demos}
     this.menuList.addEventListener('scroll', () => menuMore(this.menu, this.menuList, true), { passive: true });
     window.addEventListener('resize', () => { if (!this.menu.hidden) this.closeMenu(); });
     document.addEventListener('pointerdown', (e) => { if (!this.menu.hidden && !this.menu.contains(e.target as Node)) this.closeMenu(); }, true);
-    const hero = this.root.querySelector('.cv-home-hero') as HTMLElement;
+    const hero = this.root.querySelector('.cv-home-hero.is-file') as HTMLElement;
     const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes('Files');
     this.root.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
     this.root.addEventListener('drop', (e) => {

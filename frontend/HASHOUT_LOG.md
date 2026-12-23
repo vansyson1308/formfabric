@@ -2,6 +2,18 @@
 
 Living context for the window. What would be comments in `frontend/` lives here, newest first. Read before editing.
 
+## Unreleased · the Design screen
+
+- `studio/index.ts` :: `Studio` · one screen in three columns: say it or choose it, the drawing with what was changed and why, and ideas to take. It holds no rules of its own: every sentence, slider and chip goes through `design.read`, `design.preview` or `design.ideas`, so the screen, an agent and Python reach the same design.
+- `Studio.refresh` · one request at a time. While an answer is on its way, later wishes replace each other, so a dragged slider never queues.
+- `Studio.show` · a held slider stays where the person holds it and the drawing shows the wearable design; on release the slider moves to that design and the list says why. Other knobs do not move under the hand.
+- `Studio.make` · `design.make`, `sim.reset`, `sim.start`, then the screen gives way to the garment. It asks first only when the open garment was not made from a design (`project.design` is null and there are panels); undo brings either back.
+- `studio/sketch.ts` · the strokes come from `design.preview` in millimetres. The outline colour is mixed from the cloth colour, so a white or a black garment still shows its edges.
+- Text the engine writes (names, reasons, tips) is asked for in Vietnamese when the window is Vietnamese and in English otherwise; the reading of sentences knows those two languages, and the screen says so in the other ones.
+- `shell/home/index.ts` · the first thing on Home is now the Design screen, with the pattern tools below it as before. `app.design` opens it from the command palette and the File menu.
+- `--z-studio` lies above Home and below the dialogs and toasts it opens.
+- i18n: 27 strings in every table.
+
 ## v0.66.0 · 2026-12-22 · hair and face, the pose library, three more packs
 
 - `workspace/body/figure.ts` :: `PackList` · one row a pack under Add from library, below the body pack: size, progress, Installed, and one button that downloads or removes. It polls only while a download runs, and counts pack changes in `packs.version`, which the two sections below read to know when to list styles and poses again.

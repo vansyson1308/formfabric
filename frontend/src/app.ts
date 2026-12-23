@@ -32,6 +32,7 @@ import type { ShellDeps } from './shell/deps';
 import { mountHome } from './shell/home/index';
 import { api as libraryApi } from './shell/home/api';
 import { saveThumb } from './shell/home/thumb';
+import { Studio } from './studio/index';
 import { DEMOS } from './ui/demos';
 import { confirmExit, inDesktop, listenShell } from './shell/desktop';
 import { announceDesktopEntry } from './shell/desktop-entry';
@@ -271,11 +272,22 @@ export function startApp(): void {
     recentChanged: () => { void session.pull(); },
     preferences: () => settings.show(),
     agents: () => settings.show('Plugins'),
+    design: () => studio.open(),
     demo: (id) => { const d = DEMOS.find((x) => x.id === id); if (d) commands.run(d.command); },
     hasGarment: () => session.active,
     autoShow: () => loadPrefs().autoShowHome,
     afterClose: () => loadPrefs().homeOnLastClose,
   });
+
+  const studio = new Studio(root, {
+    call,
+    toast,
+    made: () => {
+      home.leave();
+      if (layout.get() === '2d') layout.set(formFactor() === 'phone' ? '3d' : 'split');
+    },
+  });
+  commands.add({ id: 'app.design', label: 'Design a garment', group: 'Window', icon: 'pen', enabled: () => link !== 'down', run: () => studio.open() });
 
   registerWindowCommands({
     commands, layout, session,
@@ -340,7 +352,7 @@ export function startApp(): void {
 
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || anyDialogOpen()) return;
-    if (home.isOpen && !(e.ctrlKey || e.metaKey)) return;
+    if (studio.isOpen || (home.isOpen && !(e.ctrlKey || e.metaKey))) return;
     if (e.key === ' ' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
     const cmd = commands.forEvent(e);
     if (!cmd) { if (scaleChord(e)) e.preventDefault(); return; }

@@ -40,6 +40,8 @@ body.nm-home #toast-root { z-index: var(--z-home-preview); }
 .cv-home-title { min-height: 32px; margin: 0; color: var(--text-primary); font-size: 26px; font-weight: 500; line-height: 32px; letter-spacing: -0.015em; }
 .cv-home-sub { margin: 4px 0 0; color: var(--text-secondary); font-size: var(--fs-13); }
 .cv-home-hero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: 28px; border: 1px dashed var(--line-3); border-radius: 14px; background: radial-gradient(120% 140% at 0% 0%, var(--accent-wash), transparent 55%), var(--surface-2); transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast); }
+.cv-home-hero.is-design { margin-bottom: 14px; border-style: solid; }
+.cv-home-hero.is-file { padding: 20px 28px; background: none; }
 .cv-home-hero.is-drag-over { border-color: var(--accent-line); background: radial-gradient(120% 140% at 0% 0%, var(--accent-wash), transparent 70%), var(--accent-soft); box-shadow: 0 0 0 4px var(--accent-wash), var(--shadow-lg); }
 :root[data-oled] .cv-home-hero:not(.is-drag-over) { background: var(--surface-2); }
 .cv-home-hero-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; border: 1px solid var(--line-3); border-radius: 14px; background: var(--surface-raised); color: var(--accent-ink); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-primary) 6%, transparent); }
