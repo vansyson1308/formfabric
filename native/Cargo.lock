@@ -379,6 +379,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ffb-design"
+version = "0.66.0"
+
+[[package]]
 name = "ffb-fabric"
 version = "0.66.0"
 dependencies = [

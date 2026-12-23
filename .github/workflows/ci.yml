@@ -56,6 +56,9 @@ jobs:
           workspaces: native
       - name: Check and clippy
         run: ./formfabric engine check
+      - name: Design rules
+        run: cargo test --locked -p ffb-design
+        working-directory: native
       - name: Browser engine
         run: ./formfabric engine wasm
 
