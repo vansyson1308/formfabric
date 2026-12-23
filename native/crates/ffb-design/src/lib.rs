@@ -14,7 +14,7 @@ mod sketch;
 mod spell;
 
 pub use body::Body;
-pub use brief::{read, Mark, Reading, Wish};
+pub use brief::{read, Mark, Reading, Wish, COLOURS};
 pub use cut::{cut, length_for, Cut, NeckLine};
 pub use design::{Design, Kind, Knob, Neck, KNOBS};
 pub use ideas::ideas;

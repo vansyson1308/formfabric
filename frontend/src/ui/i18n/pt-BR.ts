@@ -1376,6 +1376,7 @@ export const ptBR: Record<string, string> = {
   "Make it": "Confeccionar",
   "Any other color": "Outra cor",
   "Replace the open garment?": "Substituir a peça aberta?",
-  "The open garment makes way for this design. Undo brings it back.": "A peça aberta dá lugar a esta criação. Desfazer a traz de volta.",
+  "This design will replace the open garment. Undo brings it back.": "A peça aberta dá lugar a esta criação. Desfazer a traz de volta.",
+  "Try again": "Tentar novamente",
   "The garment is being sewn on the body.": "A peça está sendo costurada no corpo.",
 };

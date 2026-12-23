@@ -4,7 +4,7 @@ body.fs-open #toast-root { z-index: var(--z-home-preview); }
 .fs-studio { position: fixed; inset: 0; z-index: var(--z-studio); display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--group-head); color: var(--text-primary); outline: 0; }
 .fs-studio[hidden], .fs-studio [hidden] { display: none; }
 .has-caption-buttons .fs-studio { top: var(--cv-titlebar-h); }
-.has-overlay-titlebar .fs-head { padding-inline-start: 84px; }
+.has-overlay-titlebar .fs-head { padding-left: 84px; }
 .fs-studio h1, .fs-studio h2 { margin: 0; font-weight: 600; }
 .fs-studio h1 { font-size: 17px; }
 .fs-studio h2 { color: var(--text-secondary); font-size: var(--fs-12); }
@@ -12,7 +12,9 @@ body.fs-open #toast-root { z-index: var(--z-home-preview); }
 .fs-studio .cv-btn { height: 32px; padding: 0 14px; border-radius: 8px; font-size: var(--fs-13); }
 .fs-studio .cv-btn-primary { border-color: var(--cta-bg); background: var(--cta-bg); color: var(--cta-text); font-weight: 500; }
 .fs-studio .cv-btn-primary:hover { background: var(--cta-bg-hover); color: var(--cta-text); }
-.fs-studio .cv-btn:disabled { opacity: 0.55; cursor: progress; }
+.fs-studio .cv-btn[aria-disabled="true"] { opacity: 0.55; cursor: progress; }
+.fs-stopped { align-self: center; display: grid; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
+.fs-stopped p { margin: 0; font-size: 15px; }
 .fs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line-1); }
 .fs-body { display: grid; grid-template-columns: minmax(300px, 380px) minmax(280px, 1fr) minmax(240px, 340px); min-height: 0; }
 .fs-choose, .fs-stage, .fs-ideas { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
@@ -32,7 +34,7 @@ body.fs-open #toast-root { z-index: var(--z-home-preview); }
 .fs-knob { display: grid; gap: 4px; }
 .fs-knob-name { font-size: var(--fs-13); font-weight: 500; }
 .fs-knob input { width: 100%; height: 22px; margin: 0; accent-color: var(--accent-color); }
-.fs-knob-ends { display: flex; justify-content: space-between; color: var(--text-muted); font-size: var(--fs-11); }
+.fs-knob-ends { display: flex; justify-content: space-between; color: var(--text-secondary); font-size: var(--fs-11); }
 .fs-knob.is-moved .fs-knob-name::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-inline-start: 6px; border-radius: 50%; background: var(--accent-color); vertical-align: middle; }
 .fs-colours { display: flex; flex-wrap: wrap; gap: 8px; }
 .fs-colour { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line-3); border-radius: 50%; cursor: pointer; }
@@ -55,12 +57,17 @@ input.fs-colour::-webkit-color-swatch { border: 0; }
 .fs-studio .fs-make { flex: none; min-width: 220px; height: 44px; justify-content: center; border-radius: 12px; font-size: 16px; }
 .fs-studio.is-making { cursor: progress; }
 .fs-ideas-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.fs-far { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--text-muted); font-size: var(--fs-11); }
+.fs-far { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--text-secondary); font-size: var(--fs-11); }
 .fs-far input { width: 100%; margin: 0; accent-color: var(--accent-color); }
 .fs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .fs-idea { display: block; aspect-ratio: 3 / 4; min-width: 0; padding: 6px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-1); cursor: pointer; }
 .fs-idea:hover { border-color: var(--accent-color); }
 .fs-idea svg { width: 100%; height: 100%; pointer-events: none; }
+@media (pointer: coarse) {
+  .fs-studio :where(.cv-btn, .cv-chip) { min-height: 40px; }
+  .fs-colour { width: 40px; height: 40px; }
+  .fs-knob input { height: 32px; }
+}
 @media (max-width: 1000px) {
   .fs-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .fs-choose, .fs-stage, .fs-ideas { overflow: visible; border: 0; }

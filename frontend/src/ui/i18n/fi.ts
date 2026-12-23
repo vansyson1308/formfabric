@@ -1376,6 +1376,7 @@ export const fi: Record<string, string> = {
   "Make it": "Valmista",
   "Any other color": "Muu väri",
   "Replace the open garment?": "Korvataanko avoin vaate?",
-  "The open garment makes way for this design. Undo brings it back.": "Avoin vaate väistyy tämän mallin tieltä. Kumoa palauttaa sen.",
+  "This design will replace the open garment. Undo brings it back.": "Avoin vaate väistyy tämän mallin tieltä. Kumoa palauttaa sen.",
+  "Try again": "Yritä uudelleen",
   "The garment is being sewn on the body.": "Vaatetta ommellaan vartalon päälle.",
 };

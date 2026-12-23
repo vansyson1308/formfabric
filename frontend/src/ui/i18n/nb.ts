@@ -1376,6 +1376,7 @@ export const nb: Record<string, string> = {
   "Make it": "Lag det",
   "Any other color": "En annen farge",
   "Replace the open garment?": "Erstatte det åpne plagget?",
-  "The open garment makes way for this design. Undo brings it back.": "Det åpne plagget viker for dette designet. Angre henter det tilbake.",
+  "This design will replace the open garment. Undo brings it back.": "Det åpne plagget viker for dette designet. Angre henter det tilbake.",
+  "Try again": "Prøv igjen",
   "The garment is being sewn on the body.": "Plagget sys på kroppen.",
 };

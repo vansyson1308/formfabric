@@ -1,9 +1,9 @@
 import './studio.css';
 import { confirmAction } from '../ui/dialogs';
-import { el, patchList, q, setChecked, setClass, setDisabled, setHidden, setText, setValue } from '../ui/dom';
+import { el, patchList, q, setChecked, setClass, setHidden, setText, setValue } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { language, onLanguage, t } from '../ui/i18n';
-import type { Call, Design, Kind, Options, Preview, Reading } from './api';
+import type { Call, Colour, Design, Kind, Options, Preview, Project, Reading } from './api';
 import { drawSketch, sketchBox } from './sketch';
 
 export interface StudioHooks {
@@ -13,7 +13,7 @@ export interface StudioHooks {
   made(): void;
 }
 
-const COLOURS = ['#c62828', '#d9577a', '#e8a33d', '#4c8c5a', '#2f6fb0', '#1f2f56', '#7a4fa3', '#8a5a3c', '#d9c7a7', '#f7f7f5', '#8b8f96', '#1c1c1e'];
+const PINK = '#ec8fb0';
 const CLOTHS: ReadonlyArray<readonly [string, () => string, number]> = [
   ['cotton_poplin_shirting', () => t('Cotton'), 0],
   ['linen', () => t('Linen'), 0],
@@ -36,14 +36,18 @@ export class Studio {
   readonly root: HTMLElement;
   private kinds: Kind[] = [];
   private design: Design = { kind: 'dress' };
-  private colour = COLOURS[1];
+  private colours: Colour[] = [];
+  private colour = PINK;
   private cloth = CLOTHS[0][0];
+  private project: Project | null = null;
   private look: Preview | null = null;
   private seed = 1;
   private spread = 0.5;
-  private foreign = false;
   private asked = 0;
-  private wanted: { hold?: string } | null = null;
+  /** Counts what the person did, so that an answer to something older is thrown away. */
+  private turn = 0;
+  private wanted: { hold?: string; released: boolean } | null = null;
+  private running: Promise<void> | null = null;
   private busy = false;
   private readonly rows = new Map<string, KnobRow>();
   private readonly svg = sketchBox();
@@ -53,9 +57,10 @@ export class Studio {
     this.root = el('<section class="fs-studio" role="dialog" aria-modal="true" tabindex="-1" data-no-i18n hidden></section>');
     this.root.innerHTML =
       '<header class="fs-head" data-tauri-drag-region><h1 data-k="title"></h1><button class="cv-icon-btn" type="button" data-a="close"></button></header>' +
-      '<div class="fs-body"><div class="fs-choose">' +
-      '<form class="fs-say"><label for="fs-text" data-k="ask"></label><textarea id="fs-text" class="cv-input" rows="2" maxlength="2000"></textarea>' +
-      '<div class="fs-say-foot"><span class="fs-note" data-k="tongue"></span><button class="cv-btn cv-btn-primary" type="submit" data-k="draw"></button></div>' +
+      '<div class="fs-stopped" data-k="stopped" role="alert" hidden><p></p><button class="cv-btn cv-btn-primary" type="button" data-a="again"></button></div>' +
+      '<div class="fs-body" hidden><div class="fs-choose">' +
+      '<form class="fs-say"><label for="fs-text" data-k="ask"></label><textarea id="fs-text" class="cv-input" rows="2" maxlength="600" dir="auto"></textarea>' +
+      '<div class="fs-say-foot"><span class="fs-note" data-k="tongue" role="status"></span><button class="cv-btn cv-btn-primary" type="submit" data-k="draw"></button></div>' +
       '<div class="fs-examples" data-k="examples"></div></form>' +
       '<div class="fs-chips" data-k="kinds" role="group"></div><div class="fs-knobs" data-k="knobs"></div>' +
       '<div class="fs-group" data-k="neckbox"><h2 data-k="neckname"></h2><div class="fs-chips" data-k="necks" role="group"></div></div>' +
@@ -63,7 +68,7 @@ export class Studio {
       '<div class="fs-group"><h2 data-k="clothname"></h2><div class="fs-chips" data-k="cloths" role="group"></div></div>' +
       '<label class="fs-check"><input type="checkbox" data-k="opening"><span data-k="openingname"></span></label></div>' +
       '<div class="fs-stage"><div class="fs-sketch" data-k="sketch"></div><p class="fs-summary" data-k="summary" aria-live="polite"></p>' +
-      '<div class="fs-tell" data-k="changed" hidden><h2></h2><ul></ul></div><div class="fs-tell is-quiet" data-k="tips" hidden><h2></h2><ul></ul></div>' +
+      '<div class="fs-tell" data-k="changed" role="status" hidden><h2></h2><ul></ul></div><div class="fs-tell is-quiet" data-k="tips" hidden><h2></h2><ul></ul></div>' +
       '<button class="cv-btn cv-btn-primary fs-make" type="button" data-a="make"></button></div>' +
       '<div class="fs-ideas"><div class="fs-ideas-head"><h2 data-k="ideasname"></h2><button class="cv-btn" type="button" data-a="more"></button></div>' +
       '<div class="fs-far"><span data-k="near"></span><input type="range" min="0" max="100" step="5" value="50" data-k="spread"><span data-k="far"></span></div>' +
@@ -72,7 +77,7 @@ export class Studio {
     q(this.root, '[data-a="close"]').innerHTML = icon('close', 18);
     this.wire();
     this.words();
-    onLanguage(() => { this.words(); if (this.isOpen) void this.load(false); });
+    onLanguage(() => { this.words(); if (this.isOpen) void this.load(); });
     host.appendChild(this.root);
   }
 
@@ -84,8 +89,11 @@ export class Studio {
     setHidden(this.root, false);
     setClass(document.body, 'fs-open', true);
     this.root.focus({ preventScroll: true });
-    void this.load(true);
+    void this.load();
   }
+
+  /** The engine came back: fill the screen if it is still waiting. */
+  retry(): void { if (this.isOpen && !this.look) void this.load(); }
 
   close(): void {
     if (!this.isOpen) return;
@@ -99,6 +107,10 @@ export class Studio {
   private words(): void {
     setText(this.part('title'), t('Design a garment'));
     this.root.setAttribute('aria-label', t('Design a garment'));
+    const told = lang() === language() ? '' : 'en';
+    for (const name of ['kinds', 'knobs', 'necks', 'summary', 'changed', 'tips', 'colours']) this.part(name).lang = told;
+    setText(this.part('stopped').firstElementChild, t('The engine is not running'));
+    setText(q(this.root, '[data-a="again"]'), t('Try again'));
     setText(this.part('ask'), t('Say what you would like to wear'));
     setText(this.part('tongue'), language() === 'vi' || language() === 'en' ? '' : t('Write it in Vietnamese or English'));
     setText(this.part('draw'), t('Draw it'));
@@ -135,11 +147,18 @@ export class Studio {
   }
 
   private paintColours(): void {
-    const own = !COLOURS.includes(this.colour);
-    patchList(this.part('colours'), COLOURS, {
-      key: (c) => c,
-      create: (c) => { const b = el(`<button class="fs-colour" type="button" data-colour="${c}" aria-label="${c}"></button>`); b.style.background = c; return b; },
-      update: (n, c) => { setClass(n, 'is-active', c === this.colour); n.setAttribute('aria-pressed', String(c === this.colour)); },
+    const own = !this.colours.some((c) => c.id === this.colour);
+    patchList(this.part('colours'), this.colours, {
+      key: (c) => c.id,
+      create: () => el('<button class="fs-colour" type="button"></button>'),
+      update: (n, c) => {
+        n.dataset.colour = c.id;
+        n.style.background = c.id;
+        n.title = c.label;
+        n.setAttribute('aria-label', c.label);
+        setClass(n, 'is-active', c.id === this.colour);
+        n.setAttribute('aria-pressed', String(c.id === this.colour));
+      },
     });
     let any = this.root.querySelector<HTMLInputElement>('[data-k="anycolour"]');
     if (!any) {
@@ -155,7 +174,7 @@ export class Studio {
 
   private wire(): void {
     this.root.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); this.close(); }
+      if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); this.close(); }
       if (e.key === 'Tab') this.keepFocus(e);
       e.stopPropagation();
     });
@@ -165,6 +184,7 @@ export class Studio {
       const { a, say, kind, neck, colour, cloth, idea } = at.dataset;
       if (a === 'close') this.close();
       else if (a === 'make') void this.make();
+      else if (a === 'again') void this.load();
       else if (a === 'more') { this.seed += 1; void this.ideas(); }
       else if (say) { this.text.value = say; void this.read(); }
       else if (kind) this.start(kind);
@@ -188,24 +208,41 @@ export class Studio {
 
   private get text(): HTMLTextAreaElement { return q<HTMLTextAreaElement>(this.root, 'textarea'); }
 
-  private async load(fresh: boolean): Promise<void> {
+  /** Reads the choices and the open project. What the person was working on stays, unless another design was opened. */
+  private async load(): Promise<void> {
+    const turn = ++this.turn;
     try {
       const o = await this.hooks.call<Options>('design.options', { lang: lang() });
+      if (turn !== this.turn) return;
       this.kinds = o.kinds;
-      this.foreign = !o.project.design && o.project.panels > 0;
-      if (fresh && o.project.design) this.design = o.project.design;
-      else if (fresh && !this.look) this.design = { ...(this.kindOf('dress')?.design ?? this.design) };
-      this.look = null;
+      this.colours = o.colours;
+      const other = JSON.stringify(o.project.design) !== JSON.stringify(this.project?.design ?? null);
+      this.project = o.project;
+      if (o.project.design && (other || !this.look)) {
+        this.design = o.project.design;
+        this.cloth = o.project.cloth ?? '';
+        this.colour = o.project.colour ?? this.colour;
+      } else if (!this.look) this.design = { ...(this.kindOf('dress')?.design ?? this.design) };
       await this.refresh();
-      await this.ideas();
-    } catch (err) { this.hooks.toast(message(err), 'error'); }
+      this.waiting(!this.look);
+      if (this.look) await this.ideas();
+    } catch (err) {
+      if (turn !== this.turn) return;
+      this.waiting(true);
+      this.hooks.toast(message(err), 'error');
+    }
+  }
+
+  private waiting(on: boolean): void {
+    setHidden(this.part('stopped'), !on);
+    setHidden(q(this.root, '.fs-body'), on);
   }
 
   private kindOf(id: string): Kind | undefined { return this.kinds.find((k) => k.id === id); }
 
   private start(kind: string): void {
     const k = this.kindOf(kind);
-    if (k && kind !== this.design.kind) this.take({ ...k.design });
+    if (k && kind !== this.design.kind) this.take({ ...k.design, stretch: this.design.stretch });
   }
 
   private take(design: Design): void {
@@ -214,8 +251,7 @@ export class Studio {
   }
 
   private change(part: Partial<Design>): void {
-    this.design = { ...this.design, ...part };
-    void this.refresh();
+    this.take({ ...this.design, ...part });
   }
 
   private pickCloth(id: string): void {
@@ -223,28 +259,36 @@ export class Studio {
     this.change({ stretch: CLOTHS.find((c) => c[0] === id)?.[2] ?? 0 });
   }
 
-  /** Asks for the newest design only: while one answer is on its way, later wishes replace each other. */
-  private async refresh(hold?: string): Promise<void> {
-    this.wanted = { hold };
-    if (this.busy) return;
-    this.busy = true;
-    try {
-      while (this.wanted) {
-        const { hold: held } = this.wanted;
-        this.wanted = null;
-        const look = await this.hooks.call<Preview>('design.preview', { design: this.design, ...(held ? { hold: held } : {}), lang: lang() });
-        if (this.wanted === null) this.show(look, held);
-      }
-    } catch (err) {
-      this.hooks.toast(message(err), 'error');
-    } finally { this.busy = false; }
+  /** Asks for the newest design only: while one answer is on its way, later wishes replace each other. A slider that is
+   *  still held is drawn as it was asked for; once released, the design becomes the wearable version of it. */
+  private refresh(hold?: string, released = true): Promise<void> {
+    this.turn += 1;
+    this.wanted = { hold, released };
+    this.running ??= this.follow();
+    return this.running;
+  }
+
+  private async follow(): Promise<void> {
+    while (this.wanted) {
+      const { hold, released } = this.wanted;
+      const turn = this.turn;
+      this.wanted = null;
+      try {
+        const look = await this.hooks.call<Preview>('design.preview', { design: this.design, ...(hold ? { hold } : {}), lang: lang() });
+        if (turn === this.turn) this.show(look, released ? undefined : hold);
+      } catch (err) { if (turn === this.turn) this.hooks.toast(message(err), 'error'); }
+    }
+    this.running = null;
   }
 
   private async read(): Promise<void> {
     const text = this.text.value.trim();
     if (!text) { this.text.focus(); return; }
+    const turn = ++this.turn;
+    this.wanted = null;
     try {
       const r = await this.hooks.call<Reading>('design.read', { text, design: this.design, lang: lang() });
+      if (turn !== this.turn) return;
       if (r.colour) this.colour = r.colour;
       if (r.cloth) this.cloth = r.cloth;
       this.design = r.design;
@@ -255,7 +299,7 @@ export class Studio {
       ].filter(Boolean).join('. ');
       setText(this.part('tongue'), missed);
       await this.ideas();
-    } catch (err) { this.hooks.toast(message(err), 'error'); }
+    } catch (err) { if (turn === this.turn) this.hooks.toast(message(err), 'error'); }
   }
 
   /** While a slider is held it keeps what the person chose; everything else shows what was made of it. */
@@ -297,8 +341,8 @@ export class Studio {
       create: (k) => {
         const root = el('<label class="fs-knob"><span class="fs-knob-name"></span><input type="range" min="0" max="100" step="1"><span class="fs-knob-ends"><span></span><span></span></span></label>');
         const range = q<HTMLInputElement>(root, 'input');
-        range.addEventListener('input', () => { this.design = { ...this.design, [k.id]: range.valueAsNumber }; void this.refresh(k.id); });
-        range.addEventListener('change', () => { void this.settle(k.id); });
+        range.addEventListener('input', () => { this.design = { ...this.design, [k.id]: range.valueAsNumber }; void this.refresh(k.id, false); });
+        range.addEventListener('change', () => { void this.refresh(k.id).then(() => this.ideas()); });
         this.rows.set(k.id, { root, range });
         return root;
       },
@@ -316,14 +360,6 @@ export class Studio {
       if (row.range.value !== v) row.range.value = v;
       setClass(row.root, 'is-moved', !!this.look?.changes.some((c) => c.knob === k.id));
     }
-  }
-
-  /** The slider was let go: keep the wearable version of what it asked for. */
-  private async settle(knob: string): Promise<void> {
-    await this.refresh(knob);
-    if (this.busy || !this.look) return;
-    this.design = this.look.design;
-    this.paint();
   }
 
   private async ideas(): Promise<void> {
@@ -345,24 +381,34 @@ export class Studio {
   }
 
   private async make(): Promise<void> {
+    if (this.busy) return;
     const button = q<HTMLButtonElement>(this.root, '[data-a="make"]');
-    if (button.disabled) return;
-    if (this.foreign && !(await confirmAction(t('Replace the open garment?'), t('The open garment makes way for this design. Undo brings it back.'), t('Replace'), false, t('Cancel')))) return;
-    setDisabled(button, true);
-    setClass(this.root, 'is-making', true);
+    this.work(button, true);
     try {
-      await this.hooks.call('design.make', { design: this.design, cloth: this.cloth, colour: this.colour, lang: lang() });
+      await this.running;
+      const { project } = await this.hooks.call<Options>('design.options', { lang: lang() });
+      if (project.panels > 0 && !project.untouched && !(await confirmAction(t('Replace the open garment?'), t('This design will replace the open garment. Undo brings it back.'), t('Replace'), false, t('Cancel')))) return;
+      const same = project.design !== null;
+      await this.hooks.call('design.make', {
+        design: this.design,
+        ...(this.cloth && !(same && this.cloth === project.cloth) ? { cloth: this.cloth } : {}),
+        ...(same && this.colour === project.colour ? {} : { colour: this.colour }),
+        lang: lang(),
+      });
       await this.hooks.call('sim.reset');
       await this.hooks.call('sim.start');
-      this.foreign = false;
       this.close();
       this.hooks.made();
       this.hooks.toast(t('The garment is being sewn on the body.'));
     } catch (err) {
       this.hooks.toast(message(err), 'error');
-    } finally {
-      setDisabled(button, false);
-      setClass(this.root, 'is-making', false);
-    }
+    } finally { this.work(button, false); }
+  }
+
+  /** A button that is at work keeps the focus, so it is marked and not disabled. */
+  private work(button: HTMLButtonElement, on: boolean): void {
+    this.busy = on;
+    button.setAttribute('aria-disabled', String(on));
+    setClass(this.root, 'is-making', on);
   }
 }

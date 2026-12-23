@@ -1376,6 +1376,7 @@ export const zhCN: Record<string, string> = {
   "Make it": "做出来",
   "Any other color": "其他颜色",
   "Replace the open garment?": "替换当前打开的衣服？",
-  "The open garment makes way for this design. Undo brings it back.": "当前打开的衣服会换成这个设计。撤销即可恢复。",
+  "This design will replace the open garment. Undo brings it back.": "当前打开的衣服会换成这个设计。撤销即可恢复。",
+  "Try again": "重试",
   "The garment is being sewn on the body.": "正在身体上缝合这件衣服。",
 };

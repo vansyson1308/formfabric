@@ -1376,6 +1376,7 @@ export const hu: Record<string, string> = {
   "Make it": "Elkészítés",
   "Any other color": "Más szín",
   "Replace the open garment?": "Lecseréli a megnyitott ruhadarabot?",
-  "The open garment makes way for this design. Undo brings it back.": "A megnyitott ruhadarab átadja a helyét ennek a tervnek. A visszavonás visszahozza.",
+  "This design will replace the open garment. Undo brings it back.": "A megnyitott ruhadarab átadja a helyét ennek a tervnek. A visszavonás visszahozza.",
+  "Try again": "Újra",
   "The garment is being sewn on the body.": "A ruhadarab varrása folyik a testen.",
 };

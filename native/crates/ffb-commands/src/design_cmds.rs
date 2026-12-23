@@ -17,6 +17,21 @@ use crate::{dispatch, Command, CommandError, Edit, Group, Session, DESTROY, READ
 #[derive(Debug, Default)]
 pub struct DesignState {
     sizes: Option<(u64, Option<u64>, ffb_design::Body)>,
+    /// The mark of the garment that was made last, to tell whether anybody has worked on it since.
+    made: Option<u64>,
+}
+
+/// A number that changes with anything a person does to a garment apart from draping and selecting.
+fn mark(g: &ffb_pattern::Garment) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut g = g.clone();
+    g.panels.iter_mut().for_each(|p| p.place3d = None);
+    g.selection = Value::Null;
+    g.wind = Default::default();
+    g.viz = Default::default();
+    let mut h = DefaultHasher::new();
+    serde_json::to_string(&g).unwrap_or_default().hash(&mut h);
+    h.finish()
 }
 
 fn bad(message: impl Into<String>) -> CommandError {
@@ -37,7 +52,18 @@ fn options(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
             json!({"id": k.id(), "label": kind_name(k, l), "knobs": knobs, "necks": necks, "design": give::design(&Design::new(k))})
         })
         .collect();
-    Ok(json!({"kinds": kinds, "project": {"design": s.garment.design, "panels": s.garment.panels.len()}}))
+    let vi = l == ffb_design::Lang::Vi;
+    let colours: Vec<Value> = ffb_design::COLOURS.iter().map(|(hex, en, own)| json!({"id": hex, "label": if vi { own } else { en }})).collect();
+    let g = &s.garment;
+    let worn = g.design.as_ref().and_then(|_| g.fabrics.iter().find(|f| Some(f.id) == g.default_fabric));
+    let project = json!({
+        "design": g.design,
+        "panels": g.panels.len(),
+        "untouched": s.design.made.is_some_and(|m| m == mark(g)),
+        "cloth": worn.and_then(|f| f.preset.clone()),
+        "colour": worn.map(|f| give::hex(f.look.front.color)),
+    });
+    Ok(json!({"kinds": kinds, "colours": colours, "project": project}))
 }
 
 fn read_schema() -> Value {
@@ -233,6 +259,7 @@ fn build(s: &mut Session, a: &Value, wanted: &Design, spacing: Option<f64>, blan
     };
     s.garment.design = Some(give::design(&d));
     s.record(Edit::Garment { label: "Design".into(), before: Box::new(before), after: Box::new(s.garment.clone()) });
+    s.design.made = Some(mark(&s.garment));
     let mut out = give::preview(wanted, &body, None, l);
     out["sizes"] = give::sizes(&drawn.cut, &body);
     out["title"] = json!(title);
@@ -250,7 +277,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "design_options",
             group: Group::Pattern,
             label: "Design Choices",
-            description: "The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, and its number of panels.",
+            description: "The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.",
             keys: &[],
             hints: READ,
             schema: options_schema,

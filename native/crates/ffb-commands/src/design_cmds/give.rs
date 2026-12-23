@@ -5,6 +5,11 @@ fn tenth(x: f64) -> f64 {
     (x * 10.0).round() / 10.0
 }
 
+pub(super) fn hex(colour: [f32; 4]) -> String {
+    let [r, g, b] = [0, 1, 2].map(|k| (colour[k].clamp(0.0, 1.0) * 255.0).round() as u8);
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
 pub(super) fn design(d: &Design) -> Value {
     let mut out = json!({"kind": d.kind.id(), "opening": d.opening, "stretch": d.stretch});
     if d.kind.has_bodice() {

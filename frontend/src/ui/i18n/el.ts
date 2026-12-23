@@ -1376,6 +1376,7 @@ export const el: Record<string, string> = {
   "Make it": "Φτιάξε το",
   "Any other color": "Άλλο χρώμα",
   "Replace the open garment?": "Αντικατάσταση του ανοιχτού ρούχου;",
-  "The open garment makes way for this design. Undo brings it back.": "Το ανοιχτό ρούχο δίνει τη θέση του σε αυτό το σχέδιο. Η αναίρεση το επαναφέρει.",
+  "This design will replace the open garment. Undo brings it back.": "Το ανοιχτό ρούχο δίνει τη θέση του σε αυτό το σχέδιο. Η αναίρεση το επαναφέρει.",
+  "Try again": "Δοκιμάστε ξανά",
   "The garment is being sewn on the body.": "Το ρούχο ράβεται πάνω στο σώμα.",
 };

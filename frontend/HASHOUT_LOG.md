@@ -5,14 +5,17 @@ Living context for the window. What would be comments in `frontend/` lives here,
 ## Unreleased · the Design screen
 
 - `studio/index.ts` :: `Studio` · one screen in three columns: say it or choose it, the drawing with what was changed and why, and ideas to take. It holds no rules of its own: every sentence, slider and chip goes through `design.read`, `design.preview` or `design.ideas`, so the screen, an agent and Python reach the same design.
-- `Studio.refresh` · one request at a time. While an answer is on its way, later wishes replace each other, so a dragged slider never queues.
+- `Studio.refresh` · one request at a time. While an answer is on its way, later wishes replace each other, so a dragged slider never queues. `released` travels with the wish: a slider sends `input` and `change` together on a key press, and a release that came during a request was lost before.
+- `Studio.turn` · one count for everything the person does. An answer that comes back under an older count is thrown away, whichever command it came from.
 - `Studio.show` · a held slider stays where the person holds it and the drawing shows the wearable design; on release the slider moves to that design and the list says why. Other knobs do not move under the hand.
-- `Studio.make` · `design.make`, `sim.reset`, `sim.start`, then the screen gives way to the garment. It asks first only when the open garment was not made from a design (`project.design` is null and there are panels); undo brings either back.
+- `Studio.load`, `waiting` · nothing can be chosen or made until the choices are there. Without the engine the screen says so and offers Try again; `app.ts` calls `retry` when the engine is back.
+- `Studio.make` · reads `design.options` again first, since an agent or an undo may have changed the project meanwhile, and makes nothing if that fails. It asks before replacing any garment that is not `untouched` since `design.make`. Cloth and colour go along only when the person changed them, so a fabric somebody has tuned stays.
+- `Studio.work` · the button that is at work is `aria-disabled`, not `disabled`: a disabled button drops the focus to the page.
 - `studio/sketch.ts` · the strokes come from `design.preview` in millimetres. The outline colour is mixed from the cloth colour, so a white or a black garment still shows its edges.
 - Text the engine writes (names, reasons, tips) is asked for in Vietnamese when the window is Vietnamese and in English otherwise; the reading of sentences knows those two languages, and the screen says so in the other ones.
 - `shell/home/index.ts` · the first thing on Home is now the Design screen, with the pattern tools below it as before. `app.design` opens it from the command palette and the File menu.
 - `--z-studio` lies above Home and below the dialogs and toasts it opens.
-- i18n: 27 strings in every table.
+- i18n: 28 strings in every table. The colours come named from `design.options`; engine text is marked `lang="en"` where the window speaks neither of its two languages.
 
 ## v0.66.0 · 2026-12-22 · hair and face, the pose library, three more packs
 

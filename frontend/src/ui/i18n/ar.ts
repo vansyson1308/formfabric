@@ -1376,6 +1376,7 @@ export const ar: Record<string, string> = {
   "Make it": "اصنعها",
   "Any other color": "لون آخر",
   "Replace the open garment?": "استبدال القطعة المفتوحة؟",
-  "The open garment makes way for this design. Undo brings it back.": "تفسح القطعة المفتوحة المكان لهذا التصميم. التراجع يعيدها.",
+  "This design will replace the open garment. Undo brings it back.": "تفسح القطعة المفتوحة المكان لهذا التصميم. التراجع يعيدها.",
+  "Try again": "أعد المحاولة",
   "The garment is being sewn on the body.": "تُخاط القطعة على الجسم.",
 };

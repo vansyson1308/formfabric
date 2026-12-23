@@ -1376,6 +1376,7 @@ export const th: Record<string, string> = {
   "Make it": "ตัดเย็บเลย",
   "Any other color": "สีอื่น",
   "Replace the open garment?": "แทนที่เสื้อผ้าที่เปิดอยู่ไหม",
-  "The open garment makes way for this design. Undo brings it back.": "เสื้อผ้าที่เปิดอยู่จะถูกแทนที่ด้วยแบบนี้ กดเลิกทำเพื่อเรียกคืน",
+  "This design will replace the open garment. Undo brings it back.": "เสื้อผ้าที่เปิดอยู่จะถูกแทนที่ด้วยแบบนี้ กดเลิกทำเพื่อเรียกคืน",
+  "Try again": "ลองอีกครั้ง",
   "The garment is being sewn on the body.": "กำลังเย็บเสื้อผ้าบนตัวหุ่น",
 };

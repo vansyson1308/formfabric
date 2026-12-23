@@ -1376,6 +1376,7 @@ export const tr: Record<string, string> = {
   "Make it": "Dik",
   "Any other color": "Başka bir renk",
   "Replace the open garment?": "Açık giysi değiştirilsin mi?",
-  "The open garment makes way for this design. Undo brings it back.": "Açık giysi yerini bu tasarıma bırakır. Geri al onu geri getirir.",
+  "This design will replace the open garment. Undo brings it back.": "Açık giysi yerini bu tasarıma bırakır. Geri al onu geri getirir.",
+  "Try again": "Yeniden dene",
   "The garment is being sewn on the body.": "Giysi vücut üzerinde dikiliyor.",
 };

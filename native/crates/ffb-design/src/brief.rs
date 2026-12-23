@@ -180,7 +180,7 @@ const WORDS: &[(&str, &[Act])] = &[
     ("xanh|xanh dương|xanh biển|xanh nước biển|blue", &[Colour("#2f6fb7")]),
     ("xanh lá|xanh lá cây|green", &[Colour("#2e8b57")]),
     ("xanh ngọc", &[Colour("#2aa198")]),
-    ("xanh da trời", &[Colour("#7db7e8")]),
+    ("xanh da trời|sky blue", &[Colour("#7db7e8")]),
     ("xanh than|tím than|xanh đen|navy", &[Colour("#1f2f56")]),
     ("tím|purple", &[Colour("#7a4fa3")]),
     ("nâu|brown", &[Colour("#7b5237")]),
@@ -228,6 +228,24 @@ pub struct Reading {
     /// The text was longer than what is read.
     pub cut_short: bool,
 }
+
+/// Colours to choose from, as (sRGB, English, Vietnamese); a sentence that names one gives the same colour.
+pub const COLOURS: [(&str, &str, &str); 14] = [
+    ("#c62828", "red", "đỏ"),
+    ("#ec8fb0", "pink", "hồng"),
+    ("#ef7c2a", "orange", "cam"),
+    ("#f2c230", "yellow", "vàng"),
+    ("#2e8b57", "green", "xanh lá"),
+    ("#7db7e8", "sky blue", "xanh da trời"),
+    ("#2f6fb7", "blue", "xanh dương"),
+    ("#1f2f56", "navy", "xanh than"),
+    ("#7a4fa3", "purple", "tím"),
+    ("#7b5237", "brown", "nâu"),
+    ("#d9c7a7", "beige", "be"),
+    ("#f7f7f5", "white", "trắng"),
+    ("#8a8d91", "grey", "xám"),
+    ("#1c1c1e", "black", "đen"),
+];
 
 const LIMIT: usize = 600;
 
@@ -657,6 +675,15 @@ mod tests {
 
     fn made(text: &str) -> (Reading, Design) {
         (read(text), on(Kind::Trousers, text))
+    }
+
+    #[test]
+    fn every_colour_to_choose_from_can_be_said() {
+        for (hex, en, vi) in COLOURS {
+            for text in [format!("{en} dress"), format!("đầm {vi}")] {
+                assert_eq!(read(&text).colour, Some(hex), "{text}");
+            }
+        }
     }
 
     #[test]

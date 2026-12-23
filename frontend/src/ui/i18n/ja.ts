@@ -1376,6 +1376,7 @@ export const ja: Record<string, string> = {
   "Make it": "仕立てる",
   "Any other color": "ほかの色",
   "Replace the open garment?": "開いている服を置き換えますか？",
-  "The open garment makes way for this design. Undo brings it back.": "開いている服はこのデザインに置き換わります。元に戻すで復元できます。",
+  "This design will replace the open garment. Undo brings it back.": "開いている服はこのデザインに置き換わります。元に戻すで復元できます。",
+  "Try again": "もう一度試す",
   "The garment is being sewn on the body.": "体の上で服を縫い合わせています。",
 };

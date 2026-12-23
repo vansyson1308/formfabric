@@ -201,7 +201,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "The garments that can be designed by choosing (top, dress, \u00e1o d\u00e0i, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, and its number of panels.",
+   "description": "The garments that can be designed by choosing (top, dress, \u00e1o d\u00e0i, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.",
    "group": "pattern",
    "id": "design.options",
    "inputSchema": {

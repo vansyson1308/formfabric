@@ -1376,6 +1376,7 @@ export const zhTW: Record<string, string> = {
   "Make it": "做出來",
   "Any other color": "其他顏色",
   "Replace the open garment?": "取代目前開啟的衣服？",
-  "The open garment makes way for this design. Undo brings it back.": "目前開啟的衣服會換成這個設計。復原即可取回。",
+  "This design will replace the open garment. Undo brings it back.": "目前開啟的衣服會換成這個設計。復原即可取回。",
+  "Try again": "重試",
   "The garment is being sewn on the body.": "正在身體上縫合這件衣服。",
 };

@@ -1376,6 +1376,7 @@ export const srLatn: Record<string, string> = {
   "Make it": "Sašij",
   "Any other color": "Druga boja",
   "Replace the open garment?": "Zameniti otvoreni odevni predmet?",
-  "The open garment makes way for this design. Undo brings it back.": "Otvoreni odevni predmet ustupa mesto ovom dizajnu. Poništavanje ga vraća.",
+  "This design will replace the open garment. Undo brings it back.": "Otvoreni odevni predmet ustupa mesto ovom dizajnu. Poništavanje ga vraća.",
+  "Try again": "Pokušaj ponovo",
   "The garment is being sewn on the body.": "Odevni predmet se šije na telu.",
 };

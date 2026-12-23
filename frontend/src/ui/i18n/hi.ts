@@ -1376,6 +1376,7 @@ export const hi: Record<string, string> = {
   "Make it": "सिलें",
   "Any other color": "कोई और रंग",
   "Replace the open garment?": "खुला परिधान बदलें?",
-  "The open garment makes way for this design. Undo brings it back.": "खुला परिधान इस डिज़ाइन के लिए जगह देगा। पूर्ववत करने पर वह लौट आएगा।",
+  "This design will replace the open garment. Undo brings it back.": "खुला परिधान इस डिज़ाइन के लिए जगह देगा। पूर्ववत करने पर वह लौट आएगा।",
+  "Try again": "फिर कोशिश करें",
   "The garment is being sewn on the body.": "परिधान शरीर पर सिला जा रहा है।",
 };

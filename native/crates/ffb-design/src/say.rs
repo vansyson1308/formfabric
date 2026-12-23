@@ -152,7 +152,7 @@ pub fn explain_finding(f: &Finding, l: Lang) -> String {
         Code::SitRoom => l.pick("Too tight at the hips to sit down: {have} cm, and it needs {need} cm.", "Hông quá chật để ngồi: {have} cm, cần {need} cm."),
         Code::Collar => l.pick("The neck edge is tighter than the neck: {have} cm, and it needs {need} cm.", "Vòng cổ áo nhỏ hơn cổ người mặc: {have} cm, cần {need} cm."),
         Code::Head => l.pick("The head does not go through the neck: the opening is {have} cm and needs {need} cm.", "Đầu không chui qua cổ áo: vòng cổ {have} cm, cần {need} cm."),
-        Code::GetIn => l.pick("There is no way in without a zip or buttons: the narrowest part is {have} cm and has to pass {need} cm.", "Không có khoá hay nút thì không mặc vào được: chỗ hẹp nhất {have} cm, phải qua được {need} cm."),
+        Code::GetIn => l.pick("There is no way in without a zip or buttons: the narrowest part is {have} cm and has to pass {need} cm.", "Không có khoá hay cúc thì không mặc vào được: chỗ hẹp nhất {have} cm, phải qua được {need} cm."),
         Code::Walk => l.pick("Too narrow around the legs for a normal step: {have} cm, and a step needs {need} cm.", "Quá hẹp quanh chân nên khó bước: {have} cm, một bước cần {need} cm."),
         Code::Hand => l.pick("The hand does not go through the cuff: {have} cm, and it needs {need} cm.", "Bàn tay không qua được cửa tay: {have} cm, cần {need} cm."),
         Code::Foot => l.pick("The foot does not go through the leg: {have} cm, and it needs {need} cm.", "Bàn chân không qua được ống quần: {have} cm, cần {need} cm."),

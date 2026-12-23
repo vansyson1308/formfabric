@@ -1376,6 +1376,7 @@ export const ko: Record<string, string> = {
   "Make it": "만들기",
   "Any other color": "다른 색",
   "Replace the open garment?": "열려 있는 옷을 바꿀까요?",
-  "The open garment makes way for this design. Undo brings it back.": "열려 있는 옷이 이 디자인으로 바뀝니다. 실행 취소하면 되돌아옵니다.",
+  "This design will replace the open garment. Undo brings it back.": "열려 있는 옷이 이 디자인으로 바뀝니다. 실행 취소하면 되돌아옵니다.",
+  "Try again": "다시 시도",
   "The garment is being sewn on the body.": "몸 위에서 옷을 꿰매고 있습니다.",
 };

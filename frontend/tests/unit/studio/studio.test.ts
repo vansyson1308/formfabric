@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Design, Preview } from '../../../src/studio/api';
+import type { Design, Preview, Project } from '../../../src/studio/api';
 import { Studio } from '../../../src/studio/index';
 
 const KNOBS = [{ id: 'length', label: 'Length', low: 'short', high: 'long' }, { id: 'flare', label: 'Skirt', low: 'straight', high: 'full' }];
@@ -24,27 +24,48 @@ function preview(design: Design): Preview {
   };
 }
 
-interface Rig { studio: Studio; calls: Array<[string, Record<string, unknown>]>; made: ReturnType<typeof vi.fn>; root: HTMLElement }
+const COLOURS = [{ id: '#ec8fb0', label: 'pink' }, { id: '#2f6fb7', label: 'blue' }];
+const EMPTY: Project = { design: null, panels: 0, untouched: false, cloth: null, colour: null };
 
-function rig(project: { design: Design | null; panels: number } = { design: null, panels: 0 }): Rig {
+interface Rig {
+  studio: Studio;
+  calls: Array<[string, Record<string, unknown>]>;
+  made: ReturnType<typeof vi.fn>;
+  root: HTMLElement;
+  /** Commands that fail as long as they are in here. */
+  broken: Set<string>;
+  /** Answers held back, by command, until they are let go. */
+  held: Map<string, Array<() => void>>;
+}
+
+function rig(open: Partial<Project> = {}): Rig {
+  const project = { ...EMPTY, ...open };
+  const broken: Rig['broken'] = new Set();
+  const held: Rig['held'] = new Map();
   const calls: Rig['calls'] = [];
   const made = vi.fn();
   const answer = (name: string, args: Record<string, unknown>): unknown => {
-    if (name === 'design.options') return { kinds: KINDS, project };
+    if (name === 'design.options') return { kinds: KINDS, colours: COLOURS, project };
     if (name === 'design.preview') return preview(args.design as Design);
     if (name === 'design.read') return { ...preview({ ...DRESS, length: 80 }), heard: ['dài'], later: ['túi'], unheard: ['xyz'], colour: '#1c1c1e', cloth: 'linen' };
     if (name === 'design.ideas') return { ideas: [10, 60].map((length) => preview({ ...(args.design as Design), length })) };
     return {};
   };
   const studio = new Studio(document.body, {
-    call: async <T>(name: string, args: object = {}) => { calls.push([name, args as Record<string, unknown>]); return answer(name, args as Record<string, unknown>) as T; },
+    call: async <T>(name: string, args: object = {}) => {
+      calls.push([name, args as Record<string, unknown>]);
+      const gate = held.get(name);
+      if (gate) await new Promise<void>((go) => { gate.push(go); });
+      if (broken.has(name)) throw new Error(`${name} failed`);
+      return answer(name, args as Record<string, unknown>) as T;
+    },
     toast: vi.fn(),
     made,
   });
-  return { studio, calls, made, root: studio.root };
+  return { studio, calls, made, root: studio.root, broken, held };
 }
 
-const settled = async (): Promise<void> => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const settled = async (): Promise<void> => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
 const click = (root: HTMLElement, sel: string): void => { (root.querySelector(sel) as HTMLElement).click(); };
 const cloth = (root: HTMLElement): string => root.querySelector('.fs-sketch .fs-cloth')?.getAttribute('d') ?? '';
 
@@ -85,6 +106,63 @@ describe('the design screen', () => {
     expect(root.querySelector('[data-k="changed"] li')?.textContent).toBe('Wider at the hem, so you can walk');
   });
 
+  it('moves the slider to the wearable place when it is dragged and let go in one step', async () => {
+    const { studio, root } = rig();
+    studio.open();
+    await settled();
+    const flare = root.querySelectorAll<HTMLInputElement>('.fs-knob input')[1];
+    flare.value = '5';
+    flare.dispatchEvent(new Event('input'));
+    flare.dispatchEvent(new Event('change'));
+    await settled();
+    expect(flare.value).toBe('30');
+  });
+
+  it('throws away an answer that comes after something newer was asked for', async () => {
+    const { studio, root, held } = rig();
+    studio.open();
+    await settled();
+    held.set('design.read', []);
+    root.querySelector('textarea')!.value = 'đầm dài';
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await settled();
+    click(root, '[data-kind="skirt"]');
+    await settled();
+    held.get('design.read')!.forEach((go) => go());
+    await settled();
+    expect(root.querySelector('[data-k="summary"]')?.textContent).toBe('skirt 40');
+  });
+
+  it('goes on after a drawing that failed', async () => {
+    const { studio, root, broken } = rig();
+    studio.open();
+    await settled();
+    broken.add('design.preview');
+    click(root, '[data-kind="skirt"]');
+    await settled();
+    broken.clear();
+    const length = root.querySelector<HTMLInputElement>('.fs-knob input')!;
+    length.value = '70';
+    length.dispatchEvent(new Event('input'));
+    length.dispatchEvent(new Event('change'));
+    await settled();
+    expect(root.querySelector('[data-k="summary"]')?.textContent).toBe('skirt 70');
+  });
+
+  it('says so when the engine is not there, offers nothing to make, and fills when it is tried again', async () => {
+    const { studio, root, broken } = rig();
+    broken.add('design.options');
+    studio.open();
+    await settled();
+    const body = root.querySelector<HTMLElement>('.fs-body')!;
+    expect([body.hidden, root.querySelector<HTMLElement>('[data-k="stopped"]')!.hidden]).toEqual([true, false]);
+    broken.clear();
+    click(root, '[data-a="again"]');
+    await settled();
+    expect([body.hidden, root.querySelector<HTMLElement>('[data-k="stopped"]')!.hidden]).toEqual([false, true]);
+    expect(root.querySelectorAll('.fs-idea')).toHaveLength(2);
+  });
+
   it('draws what a sentence says and tells what it could not do', async () => {
     const { studio, root, calls } = rig();
     studio.open();
@@ -103,20 +181,47 @@ describe('the design screen', () => {
     const { studio, root, calls, made } = rig();
     studio.open();
     await settled();
-    click(root, '[data-colour="#2f6fb0"]');
+    click(root, '[data-colour="#2f6fb7"]');
     click(root, '[data-cloth="cotton_jersey_knit"]');
     await settled();
     click(root, '[data-a="make"]');
     await settled();
     const names = calls.map((c) => c[0]);
     expect(names.slice(-3)).toEqual(['design.make', 'sim.reset', 'sim.start']);
-    expect(calls[calls.length - 3][1]).toMatchObject({ colour: '#2f6fb0', cloth: 'cotton_jersey_knit', design: { stretch: 0.25 } });
+    expect(calls[calls.length - 3][1]).toMatchObject({ colour: '#2f6fb7', cloth: 'cotton_jersey_knit', design: { stretch: 0.25 } });
     expect(made).toHaveBeenCalledOnce();
     expect(studio.isOpen).toBe(false);
   });
 
-  it('asks before it replaces a garment that is not a design', async () => {
-    const { studio, root, calls } = rig({ design: null, panels: 4 });
+  it('leaves the cloth and colour of an open design as they are, and does not ask when nobody has worked on it', async () => {
+    const { studio, root, calls } = rig({ design: DRESS, panels: 5, untouched: true, cloth: 'linen', colour: '#224466' });
+    studio.open();
+    await settled();
+    expect(root.querySelector('[data-cloth="linen"]')?.getAttribute('aria-pressed')).toBe('true');
+    click(root, '[data-a="make"]');
+    await settled();
+    const sent = calls.find((c) => c[0] === 'design.make')?.[1];
+    expect(sent).toBeDefined();
+    expect(sent).not.toHaveProperty('cloth');
+    expect(sent).not.toHaveProperty('colour');
+  });
+
+  it('makes nothing when it cannot tell what would be replaced', async () => {
+    const { studio, root, calls, broken } = rig();
+    studio.open();
+    await settled();
+    broken.add('design.options');
+    click(root, '[data-a="make"]');
+    await settled();
+    expect(calls.some((c) => c[0] === 'design.make')).toBe(false);
+    expect(studio.isOpen).toBe(true);
+  });
+
+  it.each([
+    ['is not a design', { design: null, panels: 4 }],
+    ['is a design somebody has worked on', { design: DRESS, panels: 5 }],
+  ])('asks before it replaces a garment that %s', async (_, open) => {
+    const { studio, root, calls } = rig(open);
     studio.open();
     await settled();
     click(root, '[data-a="make"]');

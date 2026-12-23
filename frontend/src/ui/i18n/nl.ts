@@ -1376,6 +1376,7 @@ export const nl: Record<string, string> = {
   "Make it": "Maak het",
   "Any other color": "Andere kleur",
   "Replace the open garment?": "Geopend kledingstuk vervangen?",
-  "The open garment makes way for this design. Undo brings it back.": "Het geopende kledingstuk maakt plaats voor dit ontwerp. Ongedaan maken brengt het terug.",
+  "This design will replace the open garment. Undo brings it back.": "Het geopende kledingstuk maakt plaats voor dit ontwerp. Ongedaan maken brengt het terug.",
+  "Try again": "Opnieuw proberen",
   "The garment is being sewn on the body.": "Het kledingstuk wordt op het lichaam genaaid.",
 };

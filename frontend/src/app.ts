@@ -367,7 +367,7 @@ export function startApp(): void {
   onEngineLink((state) => {
     link = state;
     status.setEngine(state, version);
-    if (state === 'up') void load().then(() => { home.refresh(); });
+    if (state === 'up') void load().then(() => { home.refresh(); studio.retry(); });
     if (state === 'down') { loaded = false; }
     home.refresh();
   });

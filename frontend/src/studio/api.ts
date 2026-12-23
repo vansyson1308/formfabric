@@ -4,7 +4,18 @@ export interface Knob { id: string; label: string; low: string; high: string }
 
 export interface Kind { id: string; label: string; knobs: Knob[]; necks: Array<{ id: string; label: string }>; design: Design }
 
-export interface Options { kinds: Kind[]; project: { design: Design | null; panels: number } }
+export interface Colour { id: string; label: string }
+
+export interface Project {
+  design: Design | null;
+  panels: number;
+  /** Nobody has worked on the garment since the design was made. */
+  untouched: boolean;
+  cloth: string | null;
+  colour: string | null;
+}
+
+export interface Options { kinds: Kind[]; colours: Colour[]; project: Project }
 
 export interface Stroke { role: 'person' | 'under' | 'cloth' | 'line'; closed: boolean; points: Array<[number, number]> }
 

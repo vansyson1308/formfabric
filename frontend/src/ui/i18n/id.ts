@@ -1376,6 +1376,7 @@ export const id: Record<string, string> = {
   "Make it": "Buat",
   "Any other color": "Warna lain",
   "Replace the open garment?": "Ganti pakaian yang terbuka?",
-  "The open garment makes way for this design. Undo brings it back.": "Pakaian yang terbuka digantikan oleh rancangan ini. Urungkan akan mengembalikannya.",
+  "This design will replace the open garment. Undo brings it back.": "Pakaian yang terbuka digantikan oleh rancangan ini. Urungkan akan mengembalikannya.",
+  "Try again": "Coba lagi",
   "The garment is being sewn on the body.": "Pakaian sedang dijahit pada tubuh.",
 };

@@ -1376,6 +1376,7 @@ export const uk: Record<string, string> = {
   "Make it": "Пошити",
   "Any other color": "Інший колір",
   "Replace the open garment?": "Замінити відкритий одяг?",
-  "The open garment makes way for this design. Undo brings it back.": "Відкритий одяг поступиться місцем цьому дизайну. Скасування поверне його.",
+  "This design will replace the open garment. Undo brings it back.": "Відкритий одяг поступиться місцем цьому дизайну. Скасування поверне його.",
+  "Try again": "Спробувати ще раз",
   "The garment is being sewn on the body.": "Одяг зшивається на фігурі.",
 };

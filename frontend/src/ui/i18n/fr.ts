@@ -1376,6 +1376,7 @@ export const fr: Record<string, string> = {
   "Make it": "Réaliser",
   "Any other color": "Autre couleur",
   "Replace the open garment?": "Remplacer le vêtement ouvert ?",
-  "The open garment makes way for this design. Undo brings it back.": "Le vêtement ouvert laisse la place à cette création. Annuler le fait revenir.",
+  "This design will replace the open garment. Undo brings it back.": "Le vêtement ouvert laisse la place à cette création. Annuler le fait revenir.",
+  "Try again": "Réessayer",
   "The garment is being sewn on the body.": "Le vêtement est en cours de couture sur le corps.",
 };
