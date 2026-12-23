@@ -82,12 +82,15 @@ impl Outline {
         self
     }
 
-    /// Mirrored left to right, still anticlockwise. Edges keep their names.
+    /// Mirrored left to right, still anticlockwise and starting at the first edge. Edges keep their names.
     pub fn flipped(self) -> Outline {
         let n = self.nodes.len();
+        let start = self.edges.first().map_or(0, |e| (2 * n - 1 - e.first - e.count) % n);
         let turn = |h: Option<P>| h.map(|h| [-h[0], h[1]]);
-        let nodes = self.nodes.into_iter().rev().map(|q| Node { p: [-q.p[0], q.p[1]], h_in: turn(q.h_out), h_out: turn(q.h_in), smooth: q.smooth }).collect();
-        let edges = self.edges.into_iter().map(|e| Edge { first: (2 * n - 1 - e.first - e.count) % n, ..e }).collect();
+        let mut nodes: Vec<Node> = self.nodes.into_iter().rev().map(|q| Node { p: [-q.p[0], q.p[1]], h_in: turn(q.h_out), h_out: turn(q.h_in), smooth: q.smooth }).collect();
+        nodes.rotate_left(start);
+        let mut edges: Vec<Edge> = self.edges.into_iter().map(|e| Edge { first: (3 * n - 1 - e.first - e.count - start) % n, ..e }).collect();
+        edges.sort_by_key(|e| e.first);
         Outline { nodes, edges }
     }
 }

@@ -1,18 +1,18 @@
 import base64, gzip, json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 CASES = {
+    "sample_tshirt": "tshirt",
+    "sample_dress": "dress",
+    "sample_trousers": "trousers",
     "top": {"kind": "top"},
+    "top_bare": {"kind": "top", "sleeve": 0},
+    "top_loose": {"kind": "top", "fit": 80},
+    "top_close": {"kind": "top", "fit": 20},
+    "top_short": {"kind": "top", "length": 20},
     "top_long": {"kind": "top", "sleeve": 100, "fit": 70, "neck": "v"},
     "top_bell": {"kind": "top", "sleeve": 90, "sleeve_flare": 90, "neck": "boat"},
-    "dress": {"kind": "dress"},
-    "dress_full": {"kind": "dress", "flare": 90, "sleeve": 30, "neck": "square"},
     "ao_dai": {"kind": "ao_dai"},
     "ao_dai_round": {"kind": "ao_dai", "neck": "round", "sleeve_flare": 60, "length": 50},
-    "skirt": {"kind": "skirt"},
-    "skirt_full": {"kind": "skirt", "flare": 100},
-    "pencil": {"kind": "skirt", "flare": 0, "length": 50, "slit": 60},
-    "trousers": {"kind": "trousers"},
-    "palazzo": {"kind": "trousers", "flare": 90, "fit": 60},
 }
 def call(s, name, **a):
     r = json.loads(s.dispatch(name, json.dumps(a)))
@@ -25,14 +25,17 @@ def one(item):
     t = time.time()
     try:
         s = ffb_engine.Engine()
-        m = call(s, "design.make", design=d, lang="vi")
-        out = {"title": m["title"], "changes": [c["text"] for c in m["changes"]], "seams": {x["name"]: x["mismatch"] for x in m["seams"]}, "panels": {p["name"]: p["vertices"] for p in m["panels"]}}
+        m = call(s, "sample.load", name=d) if isinstance(d, str) else call(s, "design.make", design=d, lang="vi")
+        out = {"title": m["title"], "changes": [c["text"] for c in m.get("changes", [])], "seams": {x["name"]: x["mismatch"] for x in m["seams"]}, "panels": {p["name"]: p["vertices"] for p in m["panels"]}}
         files = {}
         call(s, "sim.reset")
-        for frames in (0, 60, 60):
-            if frames:
-                st = call(s, "sim.step", frames=frames)
-                out[f"state{len(files)}"] = st
+        run = []
+        for frames in (0, 1, 39, 80):
+            for n in [frames] if frames < 2 else [10] * (frames // 10):
+                if n:
+                    st = call(s, "sim.step", frames=n)
+                    run.append([st["frame"], st["last"]["contacts"], round(st["last"]["max_velocity"]), round(st["kinetic_energy"]), st["seam_gap"]])
+            out["run"] = run
             path = f"/tmp/{name}{len(files)}.obj"
             call(s, "export.run", format="obj", path=path)
             files[path] = base64.b64encode(gzip.compress(open(path, "rb").read(), 9)).decode()

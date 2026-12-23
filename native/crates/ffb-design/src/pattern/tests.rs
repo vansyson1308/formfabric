@@ -55,6 +55,11 @@ fn every_piece_is_a_simple_outline_with_all_its_edges_named() {
             assert!(!crosses(&line), "{:?} {} of {d:?} on {b:?}", p.part, p.side);
             let named: usize = p.outline.edges.iter().map(|e| e.count).sum();
             assert_eq!(named, p.outline.nodes.len(), "{:?} of {d:?}", p.part);
+            let mut next = 0;
+            for e in &p.outline.edges {
+                assert_eq!(e.first, next, "{} on {:?} {} of {d:?}", e.name, p.part, p.side);
+                next += e.count;
+            }
             for (edge, _) in &p.notches {
                 assert!(p.outline.edge(edge).is_some(), "{edge} on {:?}", p.part);
             }
