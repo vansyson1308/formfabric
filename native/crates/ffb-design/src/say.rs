@@ -80,7 +80,7 @@ pub fn piece_name(p: &Piece, l: Lang) -> String {
         Part::Back => l.pick("Back", "Thân sau"),
         Part::Sleeve => l.pick("Sleeve", "Tay áo"),
         Part::Collar => l.pick("Collar", "Cổ áo"),
-        Part::ShirtCollar => l.pick("Collar", "Cổ sơ mi"),
+        Part::ShirtCollar => l.pick("Collar fall", "Lá cổ"),
         Part::Hood => l.pick("Hood", "Mũ áo"),
         Part::Cuff => l.pick("Cuff", "Bo tay"),
         Part::BandFront => l.pick("Hem band front", "Bo gấu trước"),

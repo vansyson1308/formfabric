@@ -99,8 +99,8 @@ fn neck_line(d: &Design, b: &Body) -> NeckLine {
         Neck::Boat => (base + 0.45 * (shoulder - base) + 0.3 * (shoulder - base) * k, 0.9 * base + 40.0 * k, 18.0 + 25.0 * k),
         Neck::Square => (base + 22.0 + 50.0 * k, down(1.4 * base, 0.85), 25.0 + 35.0 * k),
         Neck::Straps => {
-            let w = base + 0.55 * (shoulder - base);
-            (w, (0.62 + 0.2 * k) * chest, (0.62 + 0.3 * k) * chest)
+            let w = base + 0.46 * (shoulder - base);
+            (w, (0.78 + 0.24 * k) * chest, (0.8 + 0.4 * k) * chest)
         }
         Neck::Stand | Neck::Shirt | Neck::Hood => {
             let edge = |w: f64| 2.0 * (quarter(w, 1.12 * w) + quarter(w, 0.3 * w));
@@ -128,7 +128,7 @@ fn neck_line(d: &Design, b: &Body) -> NeckLine {
         collar: match d.neck {
             Neck::Stand if d.kind == Kind::Jacket => 45.0,
             Neck::Stand => 35.0,
-            Neck::Shirt => 28.0,
+            Neck::Shirt => 30.0,
             _ => 0.0,
         },
     }

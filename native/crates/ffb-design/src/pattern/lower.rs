@@ -267,38 +267,37 @@ pub(crate) fn skirt(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
 }
 
 /// The height share of each tier of a tiered skirt, from the waist down.
-const TIERS: [f64; 3] = [0.36, 0.32, 0.32];
+const TIERS: [f64; 3] = [0.34, 0.31, 0.35];
 
-/// Three tiers under a waistband. Each tier is part of a ring, sewn along its inner edge to the hem of the one above,
-/// so that it falls in waves without being gathered.
-pub(crate) fn tiers(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
+/// Three tiers under a waistband: a plain skirt that opens a little, then two straight strips, each gathered along its
+/// upper edge into the hem of the one above.
+pub(crate) fn tiers(c: &mut Cut, form: &dyn Form, size: f64) -> (Vec<Piece>, Vec<Seam>) {
     fit_band(c, form);
     let level = band_top(form) - BAND;
     let deep = level - c.y_hem;
-    // How far the whole skirt opens is shared so that each tier turns a little more than the one above.
-    let open = (c.hem - c.hip).max(0.0);
-    let asked = (c.y_hem, c.hem);
+    let end = c.y_hem;
+    let full = 1.2 + 0.4 * size;
     c.y_hem = level - TIERS[0] * deep;
-    c.hem = c.girth_at_hem(form.body(), open * 0.3);
+    c.hem = c.girth_at_hem(form.body(), 60.0 + 100.0 * size);
     let mut pieces: Vec<Piece> = skirt_pieces(c, form, level, c.waist / 4.0).into();
     let mut seams: Vec<Seam> = sides(0, 1, ["side left", "side right"]).into();
     for (k, names) in [(1, [["tier side left", "tier side right"], ["tier front", "tier back"]]), (2, [["low tier side left", "low tier side right"], ["low tier front", "low tier back"]])] {
         let (from, drop) = (c.y_hem, TIERS[k] * deep);
         let n = pieces.len();
-        let above = [pieces[n - 2].outline.length("hem"), pieces[n - 1].outline.length("hem")];
-        let top = (above[0] + above[1]) / 4.0;
-        c.hem = 4.0 * top + open * 0.62 + 0.9 * drop;
-        c.y_hem = from - drop;
-        let shape = Skirt { depths: vec![[top, 0.0], [c.hem / 4.0, drop]], radius: Some((top * drop / (c.hem / 4.0 - top)).max(top / 1.5)) };
-        for (part, share) in [(Part::TierFront, above[0]), (Part::TierBack, above[1])] {
-            pieces.push(Piece { part, side: 0, outline: shape.outline(0.5 * share - top, None), level: from, widths: vec![(-drop, c.hem / 4.0), (0.0, top)], fan: shape.radius, notches: vec![("top_r", 1.0)], creases: Vec::new(), pleat: None });
+        for (i, part) in [Part::TierFront, Part::TierBack].into_iter().enumerate() {
+            let sewn = 0.5 * pieces[n - 2 + i].outline.length("hem");
+            let half = full * sewn;
+            let outline = Pen::at([-half, -drop]).line("hem", [half, -drop]).line("side_r", [half, 0.0]).line("top", [-half, 0.0]).line("side_l", [-half, -drop]).done();
+            pieces.push(Piece { part, side: 0, outline, level: from, widths: vec![(-drop, sewn + (half - sewn).min(0.45 * drop)), (0.0, sewn)], fan: None, notches: vec![("top", 0.5)], creases: Vec::new(), pleat: None });
         }
         seams.extend(sides(n, n + 1, names[0]));
         for (i, name) in names[1].iter().enumerate() {
-            seams.push(seam(name, vec![whole(n + i, "top_r"), whole(n + i, "top_l")], vec![whole(n - 2 + i, "hem")], true));
+            seams.push(gathered(name, vec![whole(n + i, "top")], vec![whole(n - 2 + i, "hem")], true));
         }
+        c.y_hem = from - drop;
     }
-    c.y_hem = asked.0;
+    c.y_hem = end;
+    c.hem = pieces[pieces.len() - 2..].iter().map(|p| p.outline.length("hem")).sum();
     let band = pieces.len();
     pieces.push(waistband(c, form));
     seams.extend(sew_waistband(0, 1, band));

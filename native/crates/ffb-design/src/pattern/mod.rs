@@ -88,7 +88,7 @@ pub struct Piece {
     /// Half the width at heights above or below that line, from low to high, before any fanning.
     pub widths: Vec<(f64, f64)>,
     /// Set on a piece drawn as part of a ring so that it flares from the waist: the radius of its top edge, whose
-    /// middle is the origin.
+    /// middle is the origin. Below zero on a piece that opens upwards from its bottom edge.
     pub fan: Option<f64>,
     /// Marks to match when sewing: an edge and how far along it, 0 to 1.
     pub notches: Vec<(&'static str, f64)>,
@@ -107,8 +107,9 @@ impl Piece {
     /// A point of a fanned piece as if it were drawn straight: across, and height from the line y = 0.
     pub fn unfanned(&self, q: P) -> P {
         let Some(r) = self.fan else { return q };
+        let way = r.signum();
         let reach = q[0].hypot(r - q[1]);
-        [q[0].atan2(r - q[1]) * reach, r - reach]
+        [q[0].atan2(way * (r - q[1])) * reach, r - way * reach]
     }
 }
 
@@ -130,6 +131,8 @@ pub struct Seam {
     pub meets: bool,
     /// The first side is longer and is gathered into the second.
     pub gathered: bool,
+    /// The two pieces are folded onto each other at the seam, with the seam as the ridge.
+    pub turned: bool,
 }
 
 /// A piece sewn flat on top of another: where its origin lies, and along which of its edges it is sewn down.
@@ -167,7 +170,7 @@ pub(crate) fn part_of(piece: usize, edge: &'static str, segment: usize) -> Span 
 }
 
 pub(crate) fn seam(name: &'static str, a: Vec<Span>, b: Vec<Span>, meets: bool) -> Seam {
-    Seam { name, a, b, meets, gathered: false }
+    Seam { name, a, b, meets, gathered: false, turned: false }
 }
 
 pub(crate) fn gathered(name: &'static str, a: Vec<Span>, b: Vec<Span>, meets: bool) -> Seam {
@@ -183,7 +186,7 @@ pub fn pattern(d: &Design, form: &dyn Form) -> Pattern {
     let (mut pieces, seams, rim) = match d.kind {
         Kind::Trousers | Kind::Joggers => with_no_rim(lower::trousers(&mut c, form)),
         Kind::Skirt => with_no_rim(lower::skirt(&mut c, form)),
-        Kind::Tiered => with_no_rim(lower::tiers(&mut c, form)),
+        Kind::Tiered => with_no_rim(lower::tiers(&mut c, form, d.get(Knob::Flare) / 100.0)),
         Kind::Pleated => with_no_rim(pleats::skirt(&mut c, form, d.get(Knob::Flare) / 100.0)),
         _ => bodice::draw(&mut c, form, d.front()),
     };

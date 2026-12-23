@@ -2,8 +2,9 @@ pub(crate) mod draft;
 mod fit;
 mod info;
 pub(crate) mod legs;
+mod parts;
 
-use ffb_pattern::Place3D;
+use ffb_pattern::{Inner, InnerKind, InnerRole, Place3D, Point};
 use serde_json::{json, Value};
 
 use crate::{dispatch, Command, CommandError, Edit, Group, Session, DESTROY, READ};
@@ -18,6 +19,12 @@ const NAMES: [(&str, &str, &str); 5] = [
     ("skirt", "A-Line Skirt", "Front and back panels with a waistband, drafted from the body waist and hip."),
     ("dress", "Sleeveless Dress", "Front and back dress panels with scooped armholes and neckline, fitted at the bust and flaring from the hip."),
 ];
+
+/// The fold angle and strength of a crease ironed into cloth.
+const SHARP: f64 = 30.0;
+const CREASE: f64 = 0.4;
+/// The pressure that carries a light woven cloth, in the solver's units.
+const WEIGHT: f64 = 1.2;
 
 fn list_schema() -> Value {
     crate::no_args()
@@ -137,10 +144,69 @@ pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Opt
             }
         }
     }
+    let before = s.garment.clone();
+    let mut nets = Vec::new();
+    for (pi, p) in draft.panels.iter().enumerate() {
+        let o = origins[pi];
+        let creases: Vec<Inner> = p
+            .creases
+            .iter()
+            .map(|(line, inward)| Inner {
+                points: line.iter().map(|q| Point { p: [q[0] - o[0], q[1] - o[1]], ..Point::default() }).collect(),
+                kind: InnerKind::Line,
+                role: InnerRole::Fold,
+                fold_angle: if *inward { 360.0 - SHARP } else { SHARP },
+                fold_strength: CREASE,
+                torsion: 0.0,
+                ..Inner::default()
+            })
+            .collect();
+        for line in creases {
+            let id = s.garment.next_id();
+            if let Some(i) = s.garment.index_of(ids[pi]) {
+                s.garment.panels[i].inner.push(Inner { id, ..line });
+            }
+        }
+    }
+    for (pi, _) in &draft.patches {
+        let Some((on, at)) = draft.panels[*pi].on else { continue };
+        let o = origins[on];
+        let shift = |q: [f64; 2]| [q[0] + at[0] - o[0], q[1] + at[1] - o[1]];
+        let points = draft.panels[*pi].pts.iter().map(|n| Point { p: shift(n.p), h_in: n.h_in, h_out: n.h_out, ..Point::default() }).collect();
+        let id = s.garment.next_id();
+        if let Some(i) = s.garment.index_of(ids[on]) {
+            s.garment.panels[i].inner.push(Inner { id, points, kind: InnerKind::Polygon, closed: true, ..Inner::default() });
+        }
+        nets.push((ids[on], id));
+    }
+    for (pi, p) in draft.panels.iter().enumerate() {
+        if let Some(i) = s.garment.index_of(ids[pi]) {
+            s.garment.panels[i].pressure = p.lift * WEIGHT;
+            s.garment.panels[i].state.stiffen = p.stiff;
+        }
+    }
+    if s.garment != before {
+        let after = s.garment.clone();
+        s.record(Edit::Garment { label: "Mark Folds".into(), before: Box::new(before), after: Box::new(after) });
+    }
     let mut seams = Vec::new();
+    for ((pi, sewn), (panel, inner)) in draft.patches.iter().zip(nets) {
+        for run in sewn {
+            let Some((first, count)) = draft.panels[*pi].run(run) else { continue };
+            let side = |on: bool| -> Vec<Value> { (first..first + count).map(|k| if on { json!({"panel": panel, "inner": inner, "segment": k}) } else { json!({"panel": ids[*pi], "segment": k}) }).collect() };
+            let r = dispatch(s, "sew.multi", &json!({"a": side(false), "b": side(true), "reversed": false}))?;
+            seams.push(json!({"name": format!("{} {run}", draft.panels[*pi].name), "id": r["id"], "mismatch": r["mismatch"]}));
+        }
+    }
     for sd in &draft.seams {
         let (sa, sb) = (span_values(&ids, draft, &sd.a), span_values(&ids, draft, &sd.b));
-        let r = dispatch(s, "sew.multi", &json!({"a": sa, "b": sb, "reversed": true}))?;
+        let mut seam = json!({"a": sa, "b": sb, "reversed": true});
+        if sd.turned {
+            seam["fold"] = json!("custom");
+            seam["fold_angle"] = json!(360.0 - SHARP);
+            seam["fold_strength"] = json!(CREASE);
+        }
+        let r = dispatch(s, "sew.multi", &seam)?;
         seams.push(json!({"name": sd.name, "id": r["id"], "mismatch": r["mismatch"]}));
     }
     if draft.even {

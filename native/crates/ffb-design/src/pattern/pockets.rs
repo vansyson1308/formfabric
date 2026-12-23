@@ -37,7 +37,7 @@ pub(crate) fn put_on(kind: Kind, pieces: &mut Vec<Piece>) -> Vec<Patch> {
         }
         Kind::Shirt => {
             let size = [(0.42 * half).min(112.0), (0.5 * half).min(130.0)];
-            put(pieces, 0, 1, [0.52 * half, -0.62 * size[1]], patch(size[0], size[1]), size, vec!["base", "side_r", "side_l"]);
+            put(pieces, 0, 1, [0.47 * half, -0.5 * size[1]], patch(size[0], size[1]), size, vec!["base", "side_r", "side_l"]);
         }
         Kind::BaBa => {
             let size = [(0.55 * half).min(140.0), (0.6 * half).min(150.0).min(0.6 * -low)];

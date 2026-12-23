@@ -1,7 +1,7 @@
 use ffb_design::{piece_name, Lang, Part, Pattern, Piece};
 use serde_json::Value;
 
-use crate::sample_cmds::draft::{d2, DPt, Draft, Kind, PanelDraft, SeamDraft, Sleeve, SpanRef, P2};
+use crate::sample_cmds::draft::{DPt, Draft, Kind, PanelDraft, SeamDraft, Sleeve, SpanRef, P2};
 use crate::sample_cmds::legs::Leg;
 use crate::sample_cmds::Info;
 
@@ -53,19 +53,26 @@ pub(crate) fn draft(pattern: &Pattern, info: &Info, title: String, lang: Lang) -
                 Part::Front | Part::Back | Part::BandFront | Part::BandBack => Kind::Bodice,
                 Part::Sleeve => Kind::Sleeve,
                 Part::Cuff => Kind::Cuff,
-                Part::Collar | Part::ShirtCollar => Kind::Collar,
+                Part::Collar => Kind::Collar,
+                Part::ShirtCollar => Kind::Fall,
                 Part::Hood => Kind::Hood,
                 Part::Pocket => Kind::Patch,
-                Part::SkirtFront | Part::SkirtBack | Part::TierFront | Part::TierBack => Kind::Skirt,
+                Part::SkirtFront | Part::SkirtBack => Kind::Skirt,
+                Part::TierFront | Part::TierBack => Kind::Tier,
                 Part::Waistband => Kind::Band,
                 Part::LegFront | Part::LegBack => Kind::Leg,
                 Part::LegCuff => Kind::LegCuff,
             };
             let patch = pattern.patches.iter().find(|x| x.piece == index);
-            let above = pattern.seams.iter().find(|s| kind == Kind::Cuff && s.b.iter().any(|x| x.piece == index && x.edge == "top")).and_then(|s| s.a.first());
+            let edge = match kind {
+                Kind::Cuff => "top",
+                Kind::Fall => "bottom",
+                _ => "",
+            };
+            let above = pattern.seams.iter().find(|s| s.b.iter().any(|x| x.piece == index && x.edge == edge)).and_then(|s| s.a.first());
             let y0 = p.level + info.y_floor;
             let shift = if kind == Kind::Sleeve { p.widths[p.widths.len() - 1].1 } else { 0.0 };
-            let both = if matches!(kind, Kind::Bodice | Kind::Skirt | Kind::Pleats) { 2.0 } else { 1.0 };
+            let both = if matches!(kind, Kind::Bodice | Kind::Skirt | Kind::Pleats | Kind::Tier) { 2.0 } else { 1.0 };
             PanelDraft {
                 name: piece_name(p, lang),
                 kind,
@@ -74,47 +81,42 @@ pub(crate) fn draft(pattern: &Pattern, info: &Info, title: String, lang: Lang) -
                 runs: p.outline.edges.iter().map(|e| (e.name.to_string(), e.first, e.count)).collect(),
                 y0,
                 side_sum: p.widths.iter().map(|w| (w.0, both * w.1)).collect(),
-                hip_clamp: matches!(kind, Kind::Bodice | Kind::Skirt | Kind::Pleats).then_some(info.y_hip),
+                hip_clamp: matches!(kind, Kind::Bodice | Kind::Skirt | Kind::Pleats | Kind::Tier).then_some(info.y_hip),
                 ad: p.outline.trace("armhole_r").iter().map(|q| q[1]).fold(1.0, f64::max),
                 d_top: if kind == Kind::Bodice { 10.0 } else { 8.0 },
                 sleeve: (kind == Kind::Sleeve).then(|| sleeve(pattern, index)),
                 leg: (kind == Kind::Leg).then(|| leg(p, y0)),
-                pd: 22.0,
+                pd: match (p.pleat, kind) {
+                    (Some(shown), _) => shown / (shown / 20.0).round().max(1.0),
+                    (_, Kind::Collar | Kind::Fall | Kind::Patch) => 13.0,
+                    (_, Kind::Hood) => 16.0,
+                    _ => 22.0,
+                },
                 notches: p.notches.iter().map(|(e, t)| ((*e).to_string(), *t)).collect(),
                 fan: p.fan,
                 creases: p.creases.iter().map(|c| ([c.from, c.to], c.inward)).collect(),
                 pleat: p.pleat,
-                on: patch.map(|x| (x.on, x.at)).or(above.map(|x| (x.piece, [0.0; 2]))),
+                lift: match kind {
+                    Kind::Patch => 4.0,
+                    // Turned down, its outer face looks at the stand.
+                    Kind::Fall => -1.5,
+                    _ => 0.0,
+                },
+                stiff: match kind {
+                    Kind::Collar | Kind::Fall => 8.0,
+                    Kind::Band | Kind::Cuff => 4.0,
+                    Kind::Patch => 2.0,
+                    _ => 1.0,
+                },
+                on: patch.map(|x| (x.on, x.at)).or(above.filter(|_| matches!(kind, Kind::Cuff | Kind::Fall)).map(|x| (x.piece, [0.0; 2]))),
             }
         })
         .collect();
     let spans = |list: &[ffb_design::Span]| list.iter().map(|s| SpanRef { panel: s.piece, run: s.edge.to_string(), t: None, segment: s.segment }).collect();
-    let seams = pattern.seams.iter().map(|s| SeamDraft { name: s.name.to_string(), a: spans(&s.a), b: spans(&s.b), fix: s.meets }).collect();
+    let seams = pattern.seams.iter().map(|s| SeamDraft { name: s.name.to_string(), a: spans(&s.a), b: spans(&s.b), fix: s.meets, turned: s.turned }).collect();
     let rim = pattern.rim.iter().map(|s| (s.piece, s.edge.to_string())).collect();
-    let tacks = pattern
-        .patches
-        .iter()
-        .flat_map(|x| {
-            let outline = &pattern.pieces[x.piece].outline;
-            x.sewn.iter().flat_map(|edge| stitches(&outline.trace(edge))).map(|q| [(x.piece, q), (x.on, [q[0] + x.at[0], q[1] + x.at[1]])]).collect::<Vec<_>>()
-        })
-        .collect();
-    Draft { title, panels, seams, report: Value::Null, circles: false, even: true, rim, tacks }
-}
-
-/// Points along an edge, close enough together to hold it down.
-fn stitches(line: &[P2]) -> Vec<P2> {
-    const APART: f64 = 24.0;
-    let long: f64 = line.windows(2).map(|w| d2(w[0], w[1])).sum();
-    let every = long / (long / APART).round().max(1.0);
-    let (mut out, mut run) = (vec![line[0]], 0.0);
-    for w in line.windows(2) {
-        run += d2(w[0], w[1]);
-        if run >= every * out.len() as f64 - 0.5 {
-            out.push(w[1]);
-        }
-    }
-    out
+    let patches = pattern.patches.iter().map(|x| (x.piece, x.sewn.iter().map(|e| (*e).to_string()).collect())).collect();
+    Draft { title, panels, seams, report: Value::Null, circles: false, even: true, rim, patches }
 }
 
 /// Where each panel goes on the pattern table: side by side with their tops level, so that none covers another.

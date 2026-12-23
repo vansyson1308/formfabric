@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use ffb_mesh::PanelMesh;
-use ffb_pattern::{InnerRole, Panel};
+use ffb_pattern::{Garment, InnerRole, Panel, SeamFold};
 use ffb_sim::Fold;
 
 const TORSION_LENGTH: f64 = 300.0;
@@ -36,6 +36,33 @@ pub(crate) fn inner_folds(panel: &Panel, mesh: &PanelMesh, start: u32) -> Vec<Fo
                 }
             }
         }
+    }
+    out
+}
+
+/// Folds along welded seams whose fold was set by hand: `welds` pairs the vertices of each such seam.
+pub(crate) fn seam_folds(garment: &Garment, triangles: &[[u32; 3]], welds: &[(u32, [u32; 2])]) -> Vec<Fold> {
+    let mut out = Vec::new();
+    for seam in garment.seams.iter().filter(|s| s.weld && s.fold == SeamFold::Custom && s.fold_strength > 0.0) {
+        let twin: HashMap<u32, u32> = welds.iter().filter(|w| w.0 == seam.id).map(|w| (w.1[0], w.1[1])).collect();
+        if twin.is_empty() {
+            continue;
+        }
+        let mut edges: HashMap<(u32, u32), Vec<u32>> = HashMap::new();
+        for t in triangles {
+            for (a, b, o) in [(t[0], t[1], t[2]), (t[1], t[2], t[0]), (t[2], t[0], t[1])] {
+                edges.entry((a.min(b), a.max(b))).or_default().push(o);
+            }
+        }
+        let mut found: Vec<Fold> = Vec::new();
+        for ((a, b), o) in &edges {
+            let (Some(x), Some(y)) = (twin.get(a), twin.get(b)) else { continue };
+            if let (1, Some([p])) = (o.len(), edges.get(&(*x.min(y), *x.max(y))).map(Vec::as_slice)) {
+                found.push(Fold { edge: [*a, *b], opposite: [o[0], *p], angle: (seam.fold_angle - 180.0).to_radians() as f32, strength: seam.fold_strength as f32, torsion: 0.0 });
+            }
+        }
+        found.sort_by_key(|f| f.edge);
+        out.extend(found);
     }
     out
 }

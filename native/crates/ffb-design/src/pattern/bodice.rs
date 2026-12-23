@@ -45,6 +45,7 @@ fn arm_length(f: &Frame, half: f64) -> f64 {
 
 /// How wide a shoulder strap is.
 const STRAP: f64 = 16.0;
+const TIGHT: f64 = 8.0;
 
 /// Lowers the underarm until the armhole is as long as the arm and its sleeve need.
 fn frame(c: &Cut, form: &dyn Form, n: &NeckLine) -> Frame {
@@ -56,11 +57,13 @@ fn frame(c: &Cut, form: &dyn Form, n: &NeckLine) -> Frame {
     let line = |x: f64| base[1] + (tip[1] - base[1]) * ((x - base[0]) / (tip[0] - base[0]).max(1.0)).min(1.0);
     let need = form.armhole().max(c.sleeve_top / 1.76);
     let floor = (b.y_waist + 60.0).max(c.y_hem + 25.0);
+    // Straps carry the garment, and legs push a bodice up: both leave no length to spare over the shoulder.
+    let tight = if strap || c.kind.has_legs() { TIGHT } else { 0.0 };
     let mut drop = 12.0;
     loop {
         let y0 = form.underarm() - drop;
-        let up = |x: f64| form.up(y0, line(x), form.out(line(x), x));
-        let f = Frame { y0, tip: [form.out(line(tip_x), tip_x), up(tip_x)], neck: [n.half_width, up(n.half_width)], scoop: if bare { 14.0 } else { 4.0 }, low: if bare { 0.16 } else { 0.10 }, balance: [n.half_width, tip_x].map(|x| form.balance(y0, line(x), x)), strap };
+        let up = |x: f64| form.up(y0, line(x), form.out(line(x), x)) - tight;
+        let f = Frame { y0, tip: [form.out(line(tip_x), tip_x), up(tip_x)], neck: [n.half_width, if strap { up(tip_x) + 2.0 } else { up(n.half_width) }], scoop: if bare { 14.0 } else { 4.0 }, low: if bare { 0.16 } else { 0.10 }, balance: [n.half_width, tip_x].map(|x| form.balance(y0, line(x), x)), strap };
         if drop > 140.0 || y0 - 3.0 < floor || arm_length(&f, c.bust / 4.0) >= need {
             return f;
         }

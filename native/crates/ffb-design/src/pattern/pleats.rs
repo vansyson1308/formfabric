@@ -13,7 +13,8 @@ fn piece(part: Part, count: usize, shown: f64, level: f64, drop: f64, worn: Vec<
     let half = 0.5 * wide;
     let folds = 3 * count;
     let top: Vec<P> = (1..=folds).map(|k| [half - shown * k as f64, 0.0]).collect();
-    let outline: Outline = Pen::at([-half, -drop]).line("hem", [half, -drop]).line("side_r", [half, 0.0]).corners("top", &top).line("side_l", [-half, -drop]).done();
+    let hem: Vec<P> = (1..=folds).map(|k| [-half + shown * k as f64, -drop]).collect();
+    let outline: Outline = Pen::at([-half, -drop]).corners("hem", &hem).line("side_r", [half, 0.0]).corners("top", &top).line("side_l", [-half, -drop]).done();
     let creases = (0..count)
         .flat_map(|k| {
             let x = -half + 3.0 * shown * k as f64;
