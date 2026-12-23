@@ -22,6 +22,11 @@ pub trait Form {
         (y1 - y0) * 1.04
     }
 
+    /// Half of what the front needs more than the back between two heights, for the bust and the way the neck leans.
+    fn balance(&self, y0: f64, y1: f64, _out: f64) -> f64 {
+        0.05 * (y1 - y0)
+    }
+
     /// Height where the arm joins the trunk.
     fn underarm(&self) -> f64 {
         let b = self.body();

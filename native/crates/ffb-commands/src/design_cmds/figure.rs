@@ -1,9 +1,10 @@
 use ffb_design::{Body, Form};
 
-use crate::sample_cmds::draft::arm_ring_arcs;
 use crate::sample_cmds::Info;
 
-const NECK_OFF: f64 = 10.0;
+const TAPE_OFF: f64 = 6.0;
+/// How much of the difference between a front and a back tape a piece takes; the rest is left to ease.
+const BALANCE: f64 = 0.375;
 
 /// A posed 3D body as the drafting sees it: heights above its floor.
 pub(crate) struct Figure<'a> {
@@ -42,6 +43,10 @@ impl<'a> Figure<'a> {
     fn real(&self, y: f64) -> f64 {
         y + self.info.y_floor
     }
+
+    fn tape(&self, y0: f64, out: f64, back: bool) -> f64 {
+        self.info.tape(self.real(y0), out, back, TAPE_OFF)
+    }
 }
 
 impl Form for Figure<'_> {
@@ -53,14 +58,12 @@ impl Form for Figure<'_> {
         self.info.ring_perimeter(self.real(y))
     }
 
-    fn out(&self, y: f64, x: f64) -> f64 {
-        let (front, back) = arm_ring_arcs(self.info, self.real(y), NECK_OFF, x);
-        0.5 * (front + back)
+    fn up(&self, y0: f64, _y1: f64, out: f64) -> f64 {
+        0.5 * (self.tape(y0, out, false) + self.tape(y0, out, true))
     }
 
-    fn up(&self, y0: f64, y1: f64, out: f64) -> f64 {
-        let along = |back: bool| self.info.march_len(self.real(y0), self.real(y1), out, back, NECK_OFF);
-        0.5 * (along(false) + along(true))
+    fn balance(&self, y0: f64, _y1: f64, out: f64) -> f64 {
+        (BALANCE * (self.tape(y0, out, false) - self.tape(y0, out, true))).clamp(0.0, 35.0)
     }
 
     fn underarm(&self) -> f64 {
@@ -72,10 +75,12 @@ impl Form for Figure<'_> {
     }
 
     fn shoulder(&self) -> [f64; 2] {
-        [0.5 * self.body.shoulder + 8.0, self.info.y_sp - 3.0 - self.info.y_floor]
+        let x = 0.5 * self.body.shoulder - 4.0;
+        [x, self.info.ridge(x)[0] - self.info.y_floor]
     }
 
     fn neck(&self) -> [f64; 2] {
-        [self.info.neck_r + 14.0, self.info.y_neck + 6.0 - self.info.y_floor]
+        let x = self.info.neck_r + 14.0;
+        [x, self.info.ridge(x)[0] - self.info.y_floor]
     }
 }

@@ -35,6 +35,9 @@ pub(crate) struct Core {
     pub shared: Arc<Mutex<Params>>,
     pub closing_done: u32,
     pub closing_over: bool,
+    /// Frames left in which a garment with welded seams starts from rest, so that cloth laid on a little stretched
+    /// does not spring off.
+    easing: u32,
     pub close_total: u32,
     pub want_gpu: bool,
     pub device_note: String,
@@ -42,6 +45,8 @@ pub(crate) struct Core {
     pub pulse: Arc<Pulse>,
     pub welds: Vec<[u32; 2]>,
 }
+
+const EASE_FRAMES: u32 = 15;
 
 #[derive(Default)]
 pub(crate) struct Pulse {
@@ -137,6 +142,7 @@ impl Core {
         self.closing_done = 0;
         self.close_total = 0;
         self.closing_over = keep;
+        self.easing = 0;
     }
 
     pub fn reset(&mut self) {
@@ -157,6 +163,7 @@ impl Core {
         self.closing_done = 0;
         self.close_total = 0;
         self.closing_over = false;
+        self.easing = 0;
     }
 
     pub fn step_frames(&mut self, n: u32) -> Stats {
@@ -168,6 +175,7 @@ impl Core {
             if !self.closing_over && self.closing_done == 0 {
                 if base.close_frames == 0 || stepper.link_count() == 0 {
                     self.closing_over = true;
+                    self.easing = if self.welds.is_empty() { 0 } else { EASE_FRAMES.min(base.close_frames) };
                 } else {
                     stepper.push_out(0.0);
                 }
@@ -200,6 +208,10 @@ impl Core {
                 } else if self.close_total == 0 && (0.5..=0.6).contains(&u) && stepper.max_link_gap() < base.close_gap {
                     self.close_total = ((self.closing_done as f32 / 0.6).ceil() as u32).max(self.closing_done + 1);
                 }
+            }
+            if self.easing > 0 {
+                stepper.damp_velocities(0.0);
+                self.easing -= 1;
             }
             self.frame += 1;
             self.pulse.frame.store(self.frame, AtomicOrdering::Relaxed);

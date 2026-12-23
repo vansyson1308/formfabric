@@ -42,6 +42,7 @@ fn v64(a: V3) -> V {
 
 pub const RING_N: usize = 256;
 const RING_STEP: f64 = 4.0;
+const RIDGE_STEP: f64 = 8.0;
 
 #[derive(Clone)]
 pub struct Ring {
@@ -116,6 +117,9 @@ pub struct Info {
     ring_y0: f64,
     legs: [Vec<Ring>; 2],
     leg_y0: f64,
+    /// Height and depth of the top of the shoulder, every [`RIDGE_STEP`] to the side from `ridge_x`.
+    ridge: Vec<[f64; 2]>,
+    ridge_x: f64,
 }
 
 fn hull(points: &mut Vec<[f64; 2]>) -> Vec<[f64; 2]> {
@@ -386,6 +390,31 @@ impl Info {
             }
             out
         });
+        let ridge_x = neck_r + 30.0;
+        let tops: Vec<[f64; 2]> = (0..16)
+            .map(|k| {
+                let x = ridge_x + RIDGE_STEP * f64::from(k);
+                let mut top = [f64::MIN, 0.0];
+                for t in &body.triangles {
+                    for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                        let (p, q) = (v64(pos[a as usize]), v64(pos[b as usize]));
+                        if (p[0] - x) * (q[0] - x) <= 0.0 && p[0] != q[0] {
+                            let m = lerp(p, q, (x - p[0]) / (q[0] - p[0]));
+                            if m[1] > top[0] && m[1] <= y_neck + 6.0 {
+                                top = [m[1], m[2]];
+                            }
+                        }
+                    }
+                }
+                if top[0] < y_armpit { [y_sp, 0.0] } else { top }
+            })
+            .collect();
+        let ridge = (0..tops.len())
+            .map(|k| {
+                let near = &tops[k.saturating_sub(1)..(k + 2).min(tops.len())];
+                [0, 1].map(|i| near.iter().map(|t| t[i]).sum::<f64>() / near.len() as f64)
+            })
+            .collect();
         let skin_offset = if body.skin_offset > 0.0 { body.skin_offset } else { 3.0 };
         Some(Info {
             name: body.name.clone(),
@@ -407,6 +436,8 @@ impl Info {
             ring_y0: y_lo,
             legs,
             leg_y0,
+            ridge,
+            ridge_x,
         })
     }
 
@@ -461,23 +492,27 @@ impl Info {
         [a[0], y, a[1]]
     }
 
-    pub fn march_up(&self, y0: f64, v_target: f64, arc: f64, back: bool, d_at: &dyn Fn(f64) -> f64) -> f64 {
-        let mut yw = y0;
-        let mut v = 0.0;
-        let mut prev = self.column_point(yw, d_at(0.0), arc, back);
-        while v < v_target - 1e-9 {
-            let step = (v_target - v).min(8.0);
-            let mut dy = step;
+    /// The heights a thread of cloth passes on its way over the trunk, up or down from a height: one for every
+    /// `step` of its length. `ring_at` gives the height whose ring a point lies round, `d_at` how far off it.
+    pub fn march(&self, from: f64, step: f64, steps: usize, arc: f64, back: bool, ring_at: &dyn Fn(f64) -> f64, d_at: &dyn Fn(f64) -> f64) -> Vec<f64> {
+        let at = |y: f64, v: f64| {
+            let p = self.column_point(ring_at(y), d_at(v), arc, back);
+            [p[0], y, p[2]]
+        };
+        let size = step.abs();
+        let mut out = vec![from];
+        let mut prev = at(from, 0.0);
+        for k in 1..=steps {
+            let (v, last) = (step * k as f64, out[k - 1]);
+            let mut dy = size;
             for _ in 0..3 {
-                let p = self.column_point(yw + dy, d_at(v + step), arc, back);
-                let l = len(sub(p, prev)).max(1e-6);
-                dy = (dy * step / l).clamp(0.2 * step, 1.6 * step);
+                let l = len(sub(at(last + dy * step.signum(), v), prev)).max(1e-6);
+                dy = (dy * size / l).clamp(0.2 * size, 1.6 * size);
             }
-            prev = self.column_point(yw + dy, d_at(v + step), arc, back);
-            yw += dy;
-            v += step;
+            out.push(last + dy * step.signum());
+            prev = at(out[k], v);
         }
-        yw
+        out
     }
 
     pub fn march_len(&self, y0: f64, y1: f64, arc: f64, back: bool, d: f64) -> f64 {
@@ -502,6 +537,52 @@ impl Info {
             v += step;
         }
         v
+    }
+
+    /// Height and depth of the top of the shoulder at a distance to the side, where a shoulder seam comes to rest.
+    pub fn ridge(&self, x: f64) -> [f64; 2] {
+        let f = (x - self.ridge_x) / RIDGE_STEP;
+        if f <= 0.0 {
+            let side = self.ring(self.y_neck).c[1];
+            let t = ((self.ridge_x - x) / (self.ridge_x - self.neck_r)).min(1.0);
+            return [self.ridge[0][0] + 0.6 * (self.ridge_x - x), self.ridge[0][1] + (side - self.ridge[0][1]) * t];
+        }
+        let i = (f as usize).min(self.ridge.len() - 1);
+        let (a, b) = (self.ridge[i], self.ridge[(i + 1).min(self.ridge.len() - 1)]);
+        let w = f.fract();
+        [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w]
+    }
+
+    /// Length of a tape held taut over the front or the back of the trunk from a height up to the top of the shoulder,
+    /// `out` to the side.
+    pub fn tape(&self, y0: f64, out: f64, back: bool, d: f64) -> f64 {
+        const STEP: f64 = 4.0;
+        let facing = if back { -1.0 } else { 1.0 };
+        let at = |y: f64| -> V {
+            let ring = self.ring_pts(y, d);
+            let x = out.min(ring.iter().map(|p| p[0]).fold(1.0, f64::max) - 1.0);
+            let cuts = (0..ring.len()).filter_map(|k| {
+                let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+                ((a[0] - x) * (b[0] - x) <= 0.0 && a[0] != b[0]).then(|| a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]))
+            });
+            [x, y, facing * cuts.map(|z| z * facing).fold(f64::MIN, f64::max)]
+        };
+        let end = self.ridge(out);
+        let y1 = end[0] + d;
+        let steps = ((y1 - y0) / STEP).ceil().max(1.0);
+        let mut taut: Vec<V> = Vec::new();
+        for k in 0..=steps as usize {
+            let p = if k == steps as usize { [out, y1, end[1]] } else { at(y0 + (y1 - y0) * k as f64 / steps) };
+            while let [.., a, b] = taut[..] {
+                let under = ((b[2] - a[2]) * (p[1] - a[1]) - (p[2] - a[2]) * (b[1] - a[1])) * facing;
+                if under > 0.0 {
+                    break;
+                }
+                taut.pop();
+            }
+            taut.push(p);
+        }
+        taut.windows(2).map(|w| len(sub(w[1], w[0]))).sum()
     }
 
     pub fn ring_perimeter(&self, y: f64) -> f64 {

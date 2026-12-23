@@ -69,7 +69,6 @@ pub(crate) fn draft(pattern: &Pattern, info: &Info, title: String, lang: Lang) -
                 leg: (kind == Kind::Leg).then(|| leg(p, y0)),
                 pd: 22.0,
                 notches: p.notches.iter().map(|(e, t)| ((*e).to_string(), *t)).collect(),
-                march: kind == Kind::Bodice,
                 fan: p.fan,
             }
         })

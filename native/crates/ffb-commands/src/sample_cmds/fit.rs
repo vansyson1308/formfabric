@@ -28,12 +28,39 @@ struct Loft {
     widths: Vec<(f64, f64)>,
 }
 
+/// The heights the threads of a piece pass over the trunk, for a row of places from side to side.
+struct Fall {
+    left: f64,
+    apart: f64,
+    up: Vec<Vec<f64>>,
+    down: Vec<Vec<f64>>,
+}
+
+const FALL_STEP: f64 = 8.0;
+const FALL_ROWS: usize = 12;
+
+impl Fall {
+    fn at(&self, arc: f64, v: f64) -> f64 {
+        let side = if v < 0.0 { &self.down } else { &self.up };
+        let f = ((arc - self.left) / self.apart).clamp(0.0, FALL_ROWS as f64);
+        let i = (f as usize).min(FALL_ROWS - 1);
+        let g = v.abs() / FALL_STEP;
+        let read = |row: &[f64]| {
+            let k = (g as usize).min(row.len() - 2);
+            row[k] + (row[k + 1] - row[k]) * (g - k as f64)
+        };
+        let (a, b) = (read(&side[i]), read(&side[i + 1]));
+        a + (b - a) * (f - i as f64)
+    }
+}
+
 pub struct Fitter<'a> {
     info: &'a Info,
     draft: &'a Draft,
     corr: Vec<Vec<(P2, V)>>,
     lofts: Vec<Option<Loft>>,
     rim: Vec<V>,
+    falls: Vec<Option<Fall>>,
 }
 
 fn at_frac(poly: &[P2], tau: f64) -> P2 {
@@ -76,7 +103,8 @@ fn unfan(p: &PanelDraft, q: P2) -> P2 {
 impl<'a> Fitter<'a> {
     pub fn new(info: &'a Info, draft: &'a Draft) -> Fitter<'a> {
         let n = draft.panels.len();
-        let mut f = Fitter { info, draft, corr: vec![Vec::new(); n], lofts: (0..n).map(|_| None).collect(), rim: Vec::new() };
+        let mut f = Fitter { info, draft, corr: vec![Vec::new(); n], lofts: (0..n).map(|_| None).collect(), rim: Vec::new(), falls: Vec::new() };
+        f.falls = (0..n).map(|i| f.build_fall(i)).collect();
         f.build_corrections();
         for i in 0..n {
             if draft.panels[i].kind == Kind::Sleeve {
@@ -118,14 +146,30 @@ impl<'a> Fitter<'a> {
         }
     }
 
+    fn ring_at(p: &PanelDraft, y: f64) -> f64 {
+        p.hip_clamp.map_or(y, |c| y.max(c))
+    }
+
+    /// Follows the threads of a piece that lies round the trunk, so that it is laid on without stretching it.
+    fn build_fall(&self, pi: usize) -> Option<Fall> {
+        let p = &self.draft.panels[pi];
+        if !matches!(p.kind, Kind::Bodice | Kind::Skirt | Kind::Band) {
+            return None;
+        }
+        let pts: Vec<P2> = p.runs.iter().flat_map(|r| p.run_poly(&r.0, None)).map(|q| unfan(p, q)).collect();
+        let reach = |i: usize| pts.iter().fold([0.0f64, 0.0f64], |a, q| [a[0].min(q[i]), a[1].max(q[i])]);
+        let ([left, right], [low, high]) = (reach(0), reach(1));
+        let apart = ((right - left) / FALL_ROWS as f64).max(1e-6);
+        let line = |arc: f64, step: f64, to: f64| self.info.march(p.y0, step, (to / FALL_STEP).ceil() as usize + 1, arc, p.back, &|y| Self::ring_at(p, y), &|v| self.d_at(p, v));
+        let rows = |step: f64, to: f64| (0..=FALL_ROWS).map(|k| line(left + apart * k as f64, step, to)).collect();
+        Some(Fall { left, apart, up: rows(FALL_STEP, high), down: rows(-FALL_STEP, -low) })
+    }
+
     fn base(&self, pi: usize, q: P2) -> V {
         let p = &self.draft.panels[pi];
         let q = unfan(p, q);
-        let y_w = if q[1] > 0.0 && p.march { self.info.march_up(p.y0, q[1], q[0], p.back, &|v| self.d_at(p, v)) } else { p.y0 + q[1] };
-        let ring_y = match p.hip_clamp {
-            Some(c) if y_w < c => c,
-            _ => y_w,
-        };
+        let y_w = self.falls[pi].as_ref().map_or(p.y0 + q[1], |f| f.at(q[0], q[1]));
+        let ring_y = Self::ring_at(p, y_w);
         let d = self.d_at(p, q[1]);
         let pts = self.info.ring_pts(ring_y, d);
         let start = if p.back { RING_N / 2 } else { 0 };
@@ -343,8 +387,12 @@ impl<'a> Fitter<'a> {
         let i = (fi.floor() as usize).min(n - 1);
         let w = fi - i as f64;
         let top = lerp(l.table[i], l.table[i + 1], w);
-        let th = std::f64::consts::TAU * f;
-        let ring = add(l.centre, add(mul(l.a, l.radius * th.cos()), mul(l.b, l.radius * th.sin())));
+        let even = t * t * (3.0 - 2.0 * t);
+        let th = std::f64::consts::TAU * (f + (fx - f) * even);
+        let ring = match self.info.arms.iter().find(|a| a.sign == l.sign) {
+            Some(arm) => arm.ring(f + (fx - f) * even, l.radius, l.cuff),
+            None => add(l.centre, add(mul(l.a, l.radius * th.cos()), mul(l.b, l.radius * th.sin()))),
+        };
         self.push_out(lerp(top, ring, t), 1.5)
     }
 
@@ -353,10 +401,8 @@ impl<'a> Fitter<'a> {
         let Some(arm) = self.info.arms.iter().find(|a| a.sign == l.sign) else { return [0.0; 3] };
         let width = width_at(&l.widths, y);
         let share = ((x - 0.5 * (l.bw - width)) / width.max(1.0)).clamp(0.0, 1.0);
-        let upper = interp_table(&l.cap_x, &l.cap_f, share * l.bw);
         let past = -y - l.ls;
-        let even = (past / 120.0).clamp(0.0, 1.0);
-        self.push_out(arm.ring(upper + (share - upper) * even, width / std::f64::consts::TAU, l.cuff + past), 1.5)
+        self.push_out(arm.ring(share, width / std::f64::consts::TAU, l.cuff + past), 1.5)
     }
 
     /// The sewn neck edge from the centre back over the wearer's right to the front and on round the left.

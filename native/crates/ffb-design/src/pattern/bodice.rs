@@ -4,12 +4,29 @@ use super::outline::{bezier, length, mid, Outline, Pen, P};
 use super::{lower, seam, sleeve, whole, Form, Part, Piece, Seam, FRONT_SHARE};
 
 /// The heights of a bodice from its underarm line, and how far to the side its corners are.
+#[derive(Clone)]
 struct Frame {
     y0: f64,
     tip: P,
     neck: P,
     scoop: f64,
     low: f64,
+    /// What the front reaches higher than the back, halved, at the neck and at the shoulder tip.
+    balance: [f64; 2],
+}
+
+impl Frame {
+    /// The frame of the front or the back piece: the front reaches higher at the neck, and the shoulder tips move so
+    /// that both shoulder seams stay equally long.
+    fn facing(&self, back: bool) -> Frame {
+        let sign = if back { -1.0 } else { 1.0 };
+        let (dx, dy) = (self.tip[0] - self.neck[0], self.neck[1] - self.tip[1]);
+        let [neck, tip] = self.balance;
+        let half = dx.hypot(dy);
+        let rise = dy + sign * (neck - tip);
+        let across = (half * half - rise * rise).max(0.0).sqrt();
+        Frame { neck: [self.neck[0], self.neck[1] + sign * neck], tip: [self.neck[0] + across, self.tip[1] + sign * tip], ..self.clone() }
+    }
 }
 
 fn armhole(f: &Frame, side: P) -> [P; 4] {
@@ -35,7 +52,7 @@ fn frame(c: &Cut, form: &dyn Form, n: &NeckLine) -> Frame {
     loop {
         let y0 = form.underarm() - drop;
         let up = |x: f64| form.up(y0, line(x), form.out(line(x), x));
-        let f = Frame { y0, tip: [form.out(line(tip_x), tip_x), up(tip_x)], neck: [n.half_width, up(n.half_width)], scoop: if bare { 14.0 } else { 4.0 }, low: if bare { 0.16 } else { 0.10 } };
+        let f = Frame { y0, tip: [form.out(line(tip_x), tip_x), up(tip_x)], neck: [n.half_width, up(n.half_width)], scoop: if bare { 14.0 } else { 4.0 }, low: if bare { 0.16 } else { 0.10 }, balance: [n.half_width, tip_x].map(|x| form.balance(y0, line(x), x)) };
         if drop > 140.0 || y0 - 3.0 < floor || arm_length(&f, c.bust / 4.0) >= need {
             return f;
         }
@@ -113,6 +130,7 @@ struct Sides {
 }
 
 fn bodice(f: &Frame, s: &Sides, n: &NeckLine, back: bool) -> Outline {
+    let f = &f.facing(back);
     let sgn = if back { -FRONT_SHARE } else { FRONT_SHARE };
     let side: Vec<P> = s.line.iter().map(|p| [p[0] + sgn, p[1]]).collect();
     let end = side[side.len() - 1];

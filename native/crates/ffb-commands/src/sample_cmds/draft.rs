@@ -56,7 +56,6 @@ pub struct PanelDraft {
     pub leg: Option<super::legs::Leg>,
     pub pd: f64,
     pub notches: Vec<(String, f64)>,
-    pub march: bool,
     /// Set when the piece is drawn as part of a ring: the radius of its top edge.
     pub fan: Option<f64>,
 }
@@ -357,7 +356,7 @@ fn fit_armhole(info: &Info, cw: f64, strap: Option<f64>, d_top: f64) -> (f64, f6
 }
 
 pub(super) fn finish_panel(name: &str, kind: Kind, back: bool, built: (Vec<DPt>, Vec<(String, usize, usize)>), y0: f64, side_sum: Vec<(f64, f64)>) -> PanelDraft {
-    PanelDraft { name: name.to_string(), kind, back, pts: built.0, runs: built.1, y0, side_sum, hip_clamp: None, ad: 200.0, d_top: 10.0, sleeve: None, leg: None, pd: 22.0, notches: Vec::new(), march: kind == Kind::Bodice, fan: None }
+    PanelDraft { name: name.to_string(), kind, back, pts: built.0, runs: built.1, y0, side_sum, hip_clamp: None, ad: 200.0, d_top: 10.0, sleeve: None, leg: None, pd: 22.0, notches: Vec::new(), fan: None }
 }
 
 fn sleeve_panel(info: &Info, arm_index: usize, ah_f: f64, ah_b: f64, name: &str) -> (PanelDraft, f64) {
