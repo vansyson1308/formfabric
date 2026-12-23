@@ -197,6 +197,598 @@
   {
    "annotations": {
     "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "The garments that can be designed by choosing (top, dress, \u00e1o d\u00e0i, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, and its number of panels.",
+   "group": "pattern",
+   "id": "design.options",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "default": "en",
+      "description": "Language of the labels, reasons and names in the result.",
+      "enum": [
+       "en",
+       "vi"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "keys": [],
+   "label": "Design Choices",
+   "name": "design_options"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Turn a sentence in Vietnamese or English into a design, or change the design on screen with one ('d\u00e0i h\u01a1n, c\u1ed5 thuy\u1ec1n'). Returns what design.preview returns, with the words that were understood (heard), those the app cannot make yet (later) and those it did not understand (unheard), and any colour, cloth and body measurements named. Works without a model or a network. Changes nothing in the project; design.make makes the garment.",
+   "group": "pattern",
+   "id": "design.read",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "description": "Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "design": {
+      "additionalProperties": false,
+      "description": "The design on screen, which a change starts from. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.",
+      "properties": {
+       "fit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "kind": {
+        "description": "Garment.",
+        "enum": [
+         "top",
+         "dress",
+         "ao_dai",
+         "skirt",
+         "trousers"
+        ],
+        "type": "string"
+       },
+       "length": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "neck": {
+        "description": "Neckline.",
+        "enum": [
+         "round",
+         "v",
+         "boat",
+         "square",
+         "stand"
+        ],
+        "type": "string"
+       },
+       "neck_depth": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "opening": {
+        "description": "A zip or buttons to get in.",
+        "type": "boolean"
+       },
+       "sleeve": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "sleeve_flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "slit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "stretch": {
+        "description": "How far the cloth stretches in comfort: 0 woven, about 0.25 T-shirt knit, 0.5 sportswear.",
+        "maximum": 0.6,
+        "minimum": 0,
+        "type": "number"
+       },
+       "waist": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       }
+      },
+      "type": "object"
+     },
+     "lang": {
+      "default": "en",
+      "description": "Language of the labels, reasons and names in the result.",
+      "enum": [
+       "en",
+       "vi"
+      ],
+      "type": "string"
+     },
+     "text": {
+      "description": "What the person wants, in their own words, in Vietnamese (with or without marks) or English: '\u00e1o d\u00e0i \u0111\u1ecf c\u1ed5 thuy\u1ec1n tay loe', 'knee length red dress', or a change such as 'd\u00e0i h\u01a1n, b\u1edbt xo\u00e8'.",
+      "maxLength": 2000,
+      "minLength": 1,
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "keys": [],
+   "label": "Read a Design",
+   "name": "design_read"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Check a design on the body and draw its front view, without making it: the design with the fewest and smallest changes that let a person breathe, sit, walk and get into it, the reasons for those changes, tips, finished sizes in millimetres, a one-line description, and the strokes of a flat sketch (x to the right of the centre line, y up from the floor, millimetres).",
+   "group": "pattern",
+   "id": "design.preview",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "description": "Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "design": {
+      "additionalProperties": false,
+      "description": "The design to look at. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.",
+      "properties": {
+       "fit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "kind": {
+        "description": "Garment.",
+        "enum": [
+         "top",
+         "dress",
+         "ao_dai",
+         "skirt",
+         "trousers"
+        ],
+        "type": "string"
+       },
+       "length": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "neck": {
+        "description": "Neckline.",
+        "enum": [
+         "round",
+         "v",
+         "boat",
+         "square",
+         "stand"
+        ],
+        "type": "string"
+       },
+       "neck_depth": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "opening": {
+        "description": "A zip or buttons to get in.",
+        "type": "boolean"
+       },
+       "sleeve": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "sleeve_flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "slit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "stretch": {
+        "description": "How far the cloth stretches in comfort: 0 woven, about 0.25 T-shirt knit, 0.5 sportswear.",
+        "maximum": 0.6,
+        "minimum": 0,
+        "type": "number"
+       },
+       "waist": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       }
+      },
+      "type": "object"
+     },
+     "hold": {
+      "description": "The knob the person is moving: a repair changes the others first.",
+      "enum": [
+       "length",
+       "fit",
+       "sleeve",
+       "sleeve_flare",
+       "neck_depth",
+       "waist",
+       "flare",
+       "slit"
+      ],
+      "type": "string"
+     },
+     "lang": {
+      "default": "en",
+      "description": "Language of the labels, reasons and names in the result.",
+      "enum": [
+       "en",
+       "vi"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "keys": [],
+   "label": "Preview a Design",
+   "name": "design_preview"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Several wearable designs that differ from each other as much as they can around a starting design, each as design.preview returns it. Repeatable with seed; spread says how far they go.",
+   "group": "pattern",
+   "id": "design.ideas",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "description": "Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "count": {
+      "default": 6,
+      "description": "How many.",
+      "maximum": 24,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "design": {
+      "additionalProperties": false,
+      "description": "Where the ideas start from. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.",
+      "properties": {
+       "fit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "kind": {
+        "description": "Garment.",
+        "enum": [
+         "top",
+         "dress",
+         "ao_dai",
+         "skirt",
+         "trousers"
+        ],
+        "type": "string"
+       },
+       "length": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "neck": {
+        "description": "Neckline.",
+        "enum": [
+         "round",
+         "v",
+         "boat",
+         "square",
+         "stand"
+        ],
+        "type": "string"
+       },
+       "neck_depth": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "opening": {
+        "description": "A zip or buttons to get in.",
+        "type": "boolean"
+       },
+       "sleeve": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "sleeve_flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "slit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "stretch": {
+        "description": "How far the cloth stretches in comfort: 0 woven, about 0.25 T-shirt knit, 0.5 sportswear.",
+        "maximum": 0.6,
+        "minimum": 0,
+        "type": "number"
+       },
+       "waist": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       }
+      },
+      "type": "object"
+     },
+     "lang": {
+      "default": "en",
+      "description": "Language of the labels, reasons and names in the result.",
+      "enum": [
+       "en",
+       "vi"
+      ],
+      "type": "string"
+     },
+     "seed": {
+      "default": 1,
+      "description": "The same seed gives the same ideas; another seed gives others.",
+      "maximum": 1000000000,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "spread": {
+      "default": 0.5,
+      "description": "How far from the start: 0 stays close, 1 goes anywhere.",
+      "maximum": 1,
+      "minimum": 0,
+      "type": "number"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "keys": [],
+   "label": "Design Ideas",
+   "name": "design_ideas"
+  },
+  {
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Make the garment of a design: draft its pattern pieces from the body's own measurements, notch and sew them, and place them round the body, ready for sim.reset and sim.run. Replaces the garment in the project, as one step that undo takes back, and loads the default body when there is none. The project remembers the design, so design.preview and design.read can go on from it.",
+   "group": "pattern",
+   "id": "design.make",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "description": "Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "cloth": {
+      "description": "Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton.",
+      "enum": [
+       "cotton_poplin_shirting",
+       "cotton_twill",
+       "denim_heavy_finished",
+       "linen",
+       "wool_suiting_worsted",
+       "wool_coating",
+       "silk_charmeuse_crepe",
+       "chiffon_georgette",
+       "polyester_taffeta",
+       "cotton_jersey_knit",
+       "rib_knit",
+       "fleece",
+       "spandex_stretch_jersey",
+       "leather_garment",
+       "canvas_cotton"
+      ],
+      "type": "string"
+     },
+     "colour": {
+      "description": "Cloth colour as #rrggbb.",
+      "type": "string"
+     },
+     "design": {
+      "additionalProperties": false,
+      "description": "The design to make. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.",
+      "properties": {
+       "fit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "kind": {
+        "description": "Garment.",
+        "enum": [
+         "top",
+         "dress",
+         "ao_dai",
+         "skirt",
+         "trousers"
+        ],
+        "type": "string"
+       },
+       "length": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "neck": {
+        "description": "Neckline.",
+        "enum": [
+         "round",
+         "v",
+         "boat",
+         "square",
+         "stand"
+        ],
+        "type": "string"
+       },
+       "neck_depth": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "opening": {
+        "description": "A zip or buttons to get in.",
+        "type": "boolean"
+       },
+       "sleeve": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "sleeve_flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "slit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "stretch": {
+        "description": "How far the cloth stretches in comfort: 0 woven, about 0.25 T-shirt knit, 0.5 sportswear.",
+        "maximum": 0.6,
+        "minimum": 0,
+        "type": "number"
+       },
+       "waist": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       }
+      },
+      "type": "object"
+     },
+     "lang": {
+      "default": "en",
+      "description": "Language of the labels, reasons and names in the result.",
+      "enum": [
+       "en",
+       "vi"
+      ],
+      "type": "string"
+     },
+     "particle_distance": {
+      "description": "Simulation particle spacing of every panel in millimetres; default 22.",
+      "maximum": 40,
+      "minimum": 4,
+      "type": "number"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "keys": [],
+   "label": "Make a Design",
+   "name": "design_make"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
     "idempotentHint": false,
     "openWorldHint": false,
     "readOnlyHint": false

@@ -70,6 +70,9 @@ pub struct Garment {
     pub grade: grade::Grade,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tight: Vec<TightFit>,
+    /// The choices the garment was made from, when it was designed by choosing (design.make).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub design: Option<Value>,
 }
 
 /// A tight panel cut from a body's skin: the region and settings it was cut with, so it can be cut again, and
@@ -344,6 +347,7 @@ impl Default for Garment {
             drapes: Vec::new(),
             grade: grade::Grade::default(),
             tight: Vec::new(),
+            design: None,
         }
     }
 }

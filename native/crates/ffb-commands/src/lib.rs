@@ -3,6 +3,7 @@ mod args;
 mod attach_cmds;
 mod b64;
 mod component_cmds;
+mod design_cmds;
 mod library_cmds;
 mod snapshot_cmds;
 mod exchange_cmds;
@@ -141,6 +142,7 @@ pub struct Session {
     pub viz: viz_cmds::VizState,
     pub link: link_cmds::LinkState,
     pub formshot: formshot_cmds::FormShotState,
+    pub design: design_cmds::DesignState,
 }
 
 impl std::fmt::Debug for Session {
@@ -230,6 +232,7 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(system_cmds::commands());
     all.extend(file_cmds::commands());
     all.extend(sample_cmds::commands());
+    all.extend(design_cmds::commands());
     all.extend(history_cmds::commands());
     all.extend(view_cmds::commands());
     all.extend(pattern_cmds::commands());

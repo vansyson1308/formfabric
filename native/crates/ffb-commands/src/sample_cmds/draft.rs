@@ -23,6 +23,7 @@ pub enum Kind {
     Band,
     Skirt,
     Leg,
+    Collar,
 }
 
 #[derive(Clone)]
@@ -34,6 +35,9 @@ pub struct Sleeve {
     pub cap: Vec<P2>,
     pub front: (usize, String),
     pub back: (usize, String),
+    /// Full width by height below the underarm, from the hem up, for a sleeve that follows the arm past the elbow;
+    /// empty for one that ends on the upper arm.
+    pub widths: Vec<(f64, f64)>,
 }
 
 #[derive(Clone)]
@@ -53,6 +57,8 @@ pub struct PanelDraft {
     pub pd: f64,
     pub notches: Vec<(String, f64)>,
     pub march: bool,
+    /// Set when the piece is drawn as part of a ring: the radius of its top edge.
+    pub fan: Option<f64>,
 }
 
 #[derive(Clone)]
@@ -76,6 +82,8 @@ pub struct Draft {
     pub seams: Vec<SeamDraft>,
     pub report: Value,
     pub circles: bool,
+    /// Whether both sides of every seam get the same number of points.
+    pub even: bool,
 }
 
 pub(super) fn span(panel: usize, run: &str) -> SpanRef {
@@ -188,12 +196,12 @@ impl PanelDraft {
         out
     }
 
-    pub fn json_points(&self) -> Value {
+    pub fn json_points(&self, by: P2) -> Value {
         Value::Array(
             self.pts
                 .iter()
                 .map(|q| {
-                    let mut v = json!({"p": q.p, "kind": if q.smooth { "smooth" } else { "corner" }});
+                    let mut v = json!({"p": [q.p[0] + by[0], q.p[1] + by[1]], "kind": if q.smooth { "smooth" } else { "corner" }});
                     if let Some(h) = q.h_in {
                         v["h_in"] = json!(h);
                     }
@@ -224,7 +232,7 @@ impl PanelDraft {
     }
 }
 
-fn arm_ring_arcs(info: &Info, y: f64, d: f64, x: f64) -> (f64, f64) {
+pub(crate) fn arm_ring_arcs(info: &Info, y: f64, d: f64, x: f64) -> (f64, f64) {
     let pts = info.ring_pts(y, d);
     let xm = pts.iter().map(|p| p[0]).fold(f64::MIN, f64::max) - 1.0;
     let x = x.min(xm);
@@ -349,7 +357,7 @@ fn fit_armhole(info: &Info, cw: f64, strap: Option<f64>, d_top: f64) -> (f64, f6
 }
 
 pub(super) fn finish_panel(name: &str, kind: Kind, back: bool, built: (Vec<DPt>, Vec<(String, usize, usize)>), y0: f64, side_sum: Vec<(f64, f64)>) -> PanelDraft {
-    PanelDraft { name: name.to_string(), kind, back, pts: built.0, runs: built.1, y0, side_sum, hip_clamp: None, ad: 200.0, d_top: 10.0, sleeve: None, leg: None, pd: 22.0, notches: Vec::new(), march: kind == Kind::Bodice }
+    PanelDraft { name: name.to_string(), kind, back, pts: built.0, runs: built.1, y0, side_sum, hip_clamp: None, ad: 200.0, d_top: 10.0, sleeve: None, leg: None, pd: 22.0, notches: Vec::new(), march: kind == Kind::Bodice, fan: None }
 }
 
 fn sleeve_panel(info: &Info, arm_index: usize, ah_f: f64, ah_b: f64, name: &str) -> (PanelDraft, f64) {
@@ -387,7 +395,7 @@ fn sleeve_panel(info: &Info, arm_index: usize, ah_f: f64, ah_b: f64, name: &str)
     bd.curve("cap_f", &sf, false);
     bd.close_line("side_l");
     let mut p = finish_panel(name, Kind::Sleeve, false, bd.finish(), 0.0, Vec::new());
-    p.sleeve = Some(Sleeve { sign: 1.0, bw, hw, ls, cap, front: (0, "armhole_r".into()), back: (1, "armhole_l".into()) });
+    p.sleeve = Some(Sleeve { sign: 1.0, bw, hw, ls, cap, front: (0, "armhole_r".into()), back: (1, "armhole_l".into()), widths: Vec::new() });
     (p, ch)
 }
 
@@ -476,7 +484,7 @@ pub fn tshirt(info: &Info) -> Draft {
         "cap_ease_percent": (cap_len / (ah_f + ah_b) - 1.0) * 100.0, "cap_height": ch, "hem_y": hem_y, "chest_line_y": y0,
         "shoulder_arcs": [sf, sb], "neck_arcs": [nf, nb]
     });
-    Draft { title: "Basic T-Shirt".into(), panels, seams, report, circles: false }
+    Draft { title: "Basic T-Shirt".into(), panels, seams, report, circles: false, even: false }
 }
 
 fn skirt_outline(side: &[P2]) -> (Vec<DPt>, Vec<(String, usize, usize)>) {
@@ -544,7 +552,7 @@ pub fn skirt(info: &Info) -> Draft {
         p.d_top = MIN_D_TOP;
     }
     let report = json!({"waist": w, "hip": h, "waistband_length": wl, "hem_y": hem_y, "waist_y": info.y_waist, "hip_y": info.y_hip, "length_waist_to_hem": info.y_waist - hem_y});
-    Draft { title: "A-Line Skirt".into(), panels, seams, report, circles: false }
+    Draft { title: "A-Line Skirt".into(), panels, seams, report, circles: false, even: false }
 }
 
 const MIN_D_TOP: f64 = 8.0;
@@ -616,5 +624,5 @@ pub fn dress(info: &Info) -> Draft {
         seam("shoulder -x", vec![span(0, "shoulder_l")], vec![span(1, "shoulder_r")], true),
     ];
     let report = json!({"bust": b, "waist": w, "hip": h, "hem_y": hem_y, "chest_line_y": y0, "waist_finished": 4.0 * waist_half});
-    Draft { title: "Sleeveless Dress".into(), panels: vec![front, back], seams, report, circles: false }
+    Draft { title: "Sleeveless Dress".into(), panels: vec![front, back], seams, report, circles: false, even: false }
 }

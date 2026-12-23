@@ -2,6 +2,10 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## Unreleased · design commands
+
+- The snapshot has 327 commands (`design.options`, `design.read`, `design.preview`, `design.ideas`, `design.make`); none takes a path. `design.make` replaces the garment as one undo step, so it carries the destructive hint, is in the test's `CHANGES_ONLY_THE_PROJECT`, and the crash journal repeats it (`recovery.py` :: `REPLAY_PREFIXES`).
+
 ## v0.66.0 · 2026-12-22 · three more packs
 
 - `services/packs.py` :: `PACKS`, `record` · `basemeshes`, `groom` and `poses` join; they share one engine command (`body.pack`), so an entry may carry `args` for it.

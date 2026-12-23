@@ -19,6 +19,7 @@ ffb-body.workspace = true
 ffb-anim.workspace = true
 ffb-remesh.workspace = true
 ffb-shape.workspace = true
+ffb-design.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true

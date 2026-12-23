@@ -18,7 +18,7 @@ SKIP_PREFIXES = ("link.",)
 REPLAY_PREFIXES = {
     "pattern", "panel", "styleline", "style", "print", "component", "sew", "tack", "button", "buttonhole",
     "hardware", "zipper", "stitch", "fray", "finish", "quilt", "trim", "fabric", "colorway", "body", "history",
-    "view", "motion", "key", "morph", "measure3d", "stage", "light", "fur",
+    "view", "design", "motion", "key", "morph", "measure3d", "stage", "light", "fur",
     "arrange", "pin", "place", "wind", "fold", "fitshell", "uv", "thickness", "quad", "retopo", "topology",
 }
 REPLAY_IDS = {
