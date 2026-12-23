@@ -116,6 +116,20 @@ def test_the_project_remembers_its_design(run, tmp_path):
     assert shorter["kind"] == "skirt" and shorter["length"] < now["length"]
 
 
+def test_the_choices_say_whether_somebody_has_worked_on_the_garment(run):
+    made = run("design.make", design={"kind": "skirt"}, cloth="linen", colour="#224466")
+    run("sim.reset")
+    now = run("design.options")["project"]
+    assert (now["untouched"], now["cloth"], now["colour"]) == (True, "linen", "#224466")
+    run("pattern.rename", panel=made["panels"][0]["id"], name="Mine")
+    assert run("design.options")["project"]["untouched"] is False
+    run("history.undo")
+    assert run("design.options")["project"]["untouched"] is True
+    run("fabric.update", id=run("fabric.list")["default_fabric"], look={"front": {"color": [0.2, 0.4, 0.6]}})
+    now = run("design.options")["project"]
+    assert (now["untouched"], now["colour"]) == (False, "#336699")
+
+
 def test_looking_at_designs_changes_nothing(run):
     run("design.make", design={"kind": "top"})
     before = panels(run)

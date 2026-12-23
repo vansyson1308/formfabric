@@ -189,6 +189,7 @@
   --z-context: 2000;      /* context menus, dialogs */
   --z-portal: 4000;       /* extension panels 4000-6999 */
   --z-home: 10000;        /* the homepage root; nothing else claims 10000-10999 */
+  --z-studio: 10005;      /* the design screen, over Home and under its dialogs */
   --z-home-modal: 10010;
   --z-home-preview: 10100;
   --z-account-panel: 10500;

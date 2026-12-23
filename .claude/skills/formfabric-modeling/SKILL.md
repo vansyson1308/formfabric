@@ -137,7 +137,7 @@ Note: removes or replaces (undoable).
 
 ### design_options
 
-The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, and its number of panels.
+The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.
 
 - `lang`: string (en | vi); default "en"; Language of the labels, reasons and names in the result.
 
