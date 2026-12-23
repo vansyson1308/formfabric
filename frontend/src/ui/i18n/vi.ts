@@ -1379,4 +1379,9 @@ export const vi: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Thiết kế này sẽ thay cho trang phục đang mở. Bấm Hoàn tác để lấy lại.",
   "Try again": "Thử lại",
   "The garment is being sewn on the body.": "Đang ráp trang phục lên người mẫu.",
+  "Print the pattern and sew it yourself": "In rập để tự may",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Số đo của bạn, tính bằng cm. Ô nào bỏ trống sẽ tính theo người mẫu trên màn hình.",
+  "Save A4 pages (PDF)": "Lưu rập khổ A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name} cần nằm trong khoảng {low} đến {high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "Đã lưu {pages} trang A4 vào {path}. Mua khoảng {metres} m vải khổ {width} m.",
 };

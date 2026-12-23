@@ -1379,4 +1379,9 @@ export const th: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "เสื้อผ้าที่เปิดอยู่จะถูกแทนที่ด้วยแบบนี้ กดเลิกทำเพื่อเรียกคืน",
   "Try again": "ลองอีกครั้ง",
   "The garment is being sewn on the body.": "กำลังเย็บเสื้อผ้าบนตัวหุ่น",
+  "Print the pattern and sew it yourself": "พิมพ์แพตเทิร์นไปเย็บเอง",
+  "Your measures in cm. Leave them empty to use the body on screen.": "ขนาดตัวของคุณเป็นเซนติเมตร เว้นว่างไว้เพื่อใช้หุ่นบนหน้าจอ",
+  "Save A4 pages (PDF)": "บันทึกหน้า A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name} ต้องอยู่ระหว่าง {low} ถึง {high} ซม.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "บันทึก {pages} หน้า A4 ไว้ที่ {path} แล้ว ซื้อผ้าหน้ากว้าง {width} ม. ประมาณ {metres} ม.",
 };

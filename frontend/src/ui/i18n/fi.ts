@@ -1379,4 +1379,9 @@ export const fi: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Avoin vaate väistyy tämän mallin tieltä. Kumoa palauttaa sen.",
   "Try again": "Yritä uudelleen",
   "The garment is being sewn on the body.": "Vaatetta ommellaan vartalon päälle.",
+  "Print the pattern and sew it yourself": "Tulosta kaava ja ompele itse",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Mittasi senttimetreinä. Jätä tyhjäksi, niin käytetään näytöllä olevaa vartaloa.",
+  "Save A4 pages (PDF)": "Tallenna A4-sivut (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: sallittu väli on {low}–{high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} A4-sivua tallennettu: {path}. Osta noin {metres} m kangasta, leveys {width} m.",
 };

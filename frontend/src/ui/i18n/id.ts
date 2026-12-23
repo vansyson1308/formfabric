@@ -1379,4 +1379,9 @@ export const id: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Pakaian yang terbuka digantikan oleh rancangan ini. Urungkan akan mengembalikannya.",
   "Try again": "Coba lagi",
   "The garment is being sewn on the body.": "Pakaian sedang dijahit pada tubuh.",
+  "Print the pattern and sew it yourself": "Cetak pola dan jahit sendiri",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Ukuran Anda dalam cm. Kosongkan untuk memakai tubuh di layar.",
+  "Save A4 pages (PDF)": "Simpan halaman A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name} harus antara {low} dan {high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} halaman A4 disimpan di {path}. Beli sekitar {metres} m kain selebar {width} m.",
 };

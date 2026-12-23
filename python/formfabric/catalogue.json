@@ -788,6 +788,173 @@
   },
   {
    "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Write a PDF to sew a design at home: a cover with finished sizes, what to buy and a 5 cm square to check the scale, a map of the pages, sewing steps in order for a beginner, and the pattern at true size on A4 pages to tape together, with seam and hem allowances, notches, grain lines, and where a zip or a slit ends. Drafted for the body in the project, or for a person's own measures. Returns the number of pages, what was changed so that the garment can be worn with these measures, and how much cloth to buy for the usual widths. The file is replaced atomically.",
+   "group": "export",
+   "id": "design.print",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "description": "Body id in the project to design for. Defaults to the first body with a skeleton, or when there is none to common proportions.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "design": {
+      "additionalProperties": false,
+      "description": "The design to print. Defaults to the design the project was made from, or a plain one. Knobs left out take the garment's defaults.",
+      "properties": {
+       "fit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "kind": {
+        "description": "Garment.",
+        "enum": [
+         "top",
+         "dress",
+         "ao_dai",
+         "skirt",
+         "trousers"
+        ],
+        "type": "string"
+       },
+       "length": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "neck": {
+        "description": "Neckline.",
+        "enum": [
+         "round",
+         "v",
+         "boat",
+         "square",
+         "stand"
+        ],
+        "type": "string"
+       },
+       "neck_depth": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "opening": {
+        "description": "A zip or buttons to get in.",
+        "type": "boolean"
+       },
+       "sleeve": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "sleeve_flare": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "slit": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       },
+       "stretch": {
+        "description": "How far the cloth stretches in comfort: 0 woven, about 0.25 T-shirt knit, 0.5 sportswear.",
+        "maximum": 0.6,
+        "minimum": 0,
+        "type": "number"
+       },
+       "waist": {
+        "description": "Knob from 0 to 100; design.options says what the ends give.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       }
+      },
+      "type": "object"
+     },
+     "lang": {
+      "default": "en",
+      "description": "Language of the labels, reasons and names in the result.",
+      "enum": [
+       "en",
+       "vi"
+      ],
+      "type": "string"
+     },
+     "measures": {
+      "additionalProperties": false,
+      "description": "A person's own sizes, taken with a tape, to draft for instead of the body in the project. Sizes left out follow the body in the project.",
+      "properties": {
+       "bust": {
+        "description": "Around the fullest part of the bust in centimetres.",
+        "maximum": 160,
+        "minimum": 65,
+        "type": "number"
+       },
+       "height": {
+        "description": "Height in centimetres.",
+        "maximum": 210,
+        "minimum": 120,
+        "type": "number"
+       },
+       "hip": {
+        "description": "Around the fullest part of the hips in centimetres.",
+        "maximum": 170,
+        "minimum": 70,
+        "type": "number"
+       },
+       "neck": {
+        "description": "Around the neck in centimetres.",
+        "maximum": 55,
+        "minimum": 27,
+        "type": "number"
+       },
+       "waist": {
+        "description": "Around the waist in centimetres.",
+        "maximum": 160,
+        "minimum": 50,
+        "type": "number"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "path": {
+      "description": "Absolute output path ending in .pdf.",
+      "type": "string",
+      "x-ffb-path": "file"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "keys": [],
+   "label": "Print a Design to Sew",
+   "name": "design_print"
+  },
+  {
+   "annotations": {
     "destructiveHint": false,
     "idempotentHint": false,
     "openWorldHint": false,

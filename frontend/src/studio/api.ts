@@ -35,6 +35,10 @@ export interface Reading extends Preview {
   unheard: string[];
   colour: string | null;
   cloth: string | null;
+  /** Sizes named in the sentence, in millimetres. */
+  measures?: Record<string, number>;
 }
+
+export interface Printed { path: string; pages: number; changes: Array<{ text: string }>; cloth: Array<{ width_m: number; length_m: number }> }
 
 export type Call = <T>(name: string, args?: object) => Promise<T>;

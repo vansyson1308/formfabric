@@ -1379,4 +1379,9 @@ export const ru: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Открытая одежда уступит место этому дизайну. Отмена вернёт её.",
   "Try again": "Повторить",
   "The garment is being sewn on the body.": "Одежда сшивается на фигуре.",
+  "Print the pattern and sew it yourself": "Распечатать выкройку и сшить самому",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Ваши мерки в см. Оставьте пустыми, чтобы взять фигуру на экране.",
+  "Save A4 pages (PDF)": "Сохранить страницы A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name}: от {low} до {high} см.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "Страниц A4 сохранено в {path}: {pages}. Купите около {metres} м ткани шириной {width} м.",
 };

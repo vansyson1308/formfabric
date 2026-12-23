@@ -1379,4 +1379,9 @@ export const tr: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Açık giysi yerini bu tasarıma bırakır. Geri al onu geri getirir.",
   "Try again": "Yeniden dene",
   "The garment is being sewn on the body.": "Giysi vücut üzerinde dikiliyor.",
+  "Print the pattern and sew it yourself": "Kalıbı yazdır ve kendin dik",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Ölçüleriniz (cm). Ekrandaki vücudu kullanmak için boş bırakın.",
+  "Save A4 pages (PDF)": "A4 sayfalarını kaydet (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name} {low} ile {high} cm arasında olmalı.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} A4 sayfa {path} konumuna kaydedildi. {width} m eninde yaklaşık {metres} m kumaş alın.",
 };

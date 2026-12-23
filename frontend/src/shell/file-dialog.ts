@@ -4,6 +4,7 @@ const FORMATS = {
   pattern: { filters: [{ name: 'FormFabric project or DXF pattern', extensions: ['ffbrc', 'dxf'] }], fallback: 'Untitled.ffbrc', ext: /\.(ffbrc|dxf)$/i, suffix: '.ffbrc' },
   obj: { filters: [{ name: 'OBJ', extensions: ['obj'] }], fallback: 'Trim.obj', ext: /\.obj$/i, suffix: '.obj' },
   image: { filters: [{ name: 'Picture', extensions: ['png', 'jpg', 'jpeg', 'webp'] }], fallback: 'Background.png', ext: /\.(png|jpe?g|webp)$/i, suffix: '.png' },
+  pdf: { filters: [{ name: 'PDF', extensions: ['pdf'] }], fallback: 'Pattern.pdf', ext: /\.pdf$/i, suffix: '.pdf' },
   json: { filters: [{ name: 'JSON', extensions: ['json'] }], fallback: 'formfabric-settings.json', ext: /\.json$/i, suffix: '.json' },
 };
 

@@ -6,12 +6,12 @@ mod give;
 mod tailor;
 mod take;
 
-use ffb_design::{ideas, kind_name, knob_name, neck_name, pattern, read, repair, Design, Kind, Knob};
+use ffb_design::{ideas, kind_name, kit, knob_name, neck_name, pattern, read, repair, Design, Kind, Knob};
 use ffb_fabric::presets;
 use serde_json::{json, Value};
 
 use crate::sample_cmds::{assemble, no_skeleton, Info};
-use crate::{dispatch, Command, CommandError, Edit, Group, Session, DESTROY, READ};
+use crate::{args, dispatch, Command, CommandError, Edit, Group, Session, DESTROY, FILE_OUT, READ};
 
 /// The sizes of the body last asked for, by its id or by default, kept until the project changes so that a moving slider does not measure again.
 #[derive(Debug, Default)]
@@ -294,6 +294,61 @@ fn build(s: &mut Session, a: &Value, wanted: &Design, spacing: Option<f64>, blan
     Ok(out)
 }
 
+fn print_schema() -> Value {
+    let size = |low: u32, high: u32, what: &str| json!({"type": "number", "minimum": low, "maximum": high, "description": format!("{what} in centimetres.")});
+    json!({
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "x-ffb-path": "file", "description": "Absolute output path ending in .pdf."},
+            "design": take::design_schema("The design to print. Defaults to the design the project was made from, or a plain one."),
+            "body": take::body_schema(),
+            "measures": {
+                "type": "object",
+                "properties": {"height": size(120, 210, "Height"), "bust": size(65, 160, "Around the fullest part of the bust"), "waist": size(50, 160, "Around the waist"), "hip": size(70, 170, "Around the fullest part of the hips"), "neck": size(27, 55, "Around the neck")},
+                "required": [],
+                "additionalProperties": false,
+                "description": "A person's own sizes, taken with a tape, to draft for instead of the body in the project. Sizes left out follow the body in the project."
+            },
+            "lang": take::lang_schema()
+        },
+        "required": ["path"],
+        "additionalProperties": false
+    })
+}
+
+fn print(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let l = take::lang(a);
+    let path = args::file_path(a, "path", Some("pdf"))?;
+    let wanted = take::design(s, a)?;
+    let known = take::sizes(s, a)?;
+    let (made, d, body) = match take::measures(a, &known)? {
+        Some(body) => {
+            let (d, _) = repair(&wanted, &body, None);
+            (kit(&d, &body, l), d, body)
+        }
+        None => match take::body(s, a)?.and_then(|i| Info::new(&s.bodies[i])).filter(|i| figure::sizes(i).sound()) {
+            Some(info) => {
+                let form = figure::Figure::new(&info);
+                let body = ffb_design::Form::body(&form).clone();
+                let (d, _) = repair(&wanted, &body, None);
+                (kit(&d, &form, l), d, body)
+            }
+            None => {
+                let (d, _) = repair(&wanted, &known, None);
+                (kit(&d, &known, l), d, known)
+            }
+        },
+    };
+    args::write_atomic(&path, &made.pdf)?;
+    let mut out = give::preview(&wanted, &body, None, l);
+    out["path"] = json!(path);
+    out["title"] = json!(ffb_design::describe(&d, &body, l));
+    out["pages"] = json!(made.pages);
+    out["bytes"] = json!(made.pdf.len());
+    out["cloth"] = json!(made.cloth.iter().map(|[wide, long]| json!({"width_m": wide, "length_m": long})).collect::<Vec<_>>());
+    Ok(out)
+}
+
 pub(crate) fn commands() -> Vec<Command> {
     vec![
         Command {
@@ -350,6 +405,17 @@ pub(crate) fn commands() -> Vec<Command> {
             hints: DESTROY,
             schema: make_schema,
             run: make,
+        },
+        Command {
+            id: "design.print",
+            mcp: "design_print",
+            group: Group::Export,
+            label: "Print a Design to Sew",
+            description: "Write a PDF to sew a design at home: a cover with finished sizes, what to buy and a 5 cm square to check the scale, a map of the pages, sewing steps in order for a beginner, and the pattern at true size on A4 pages to tape together, with seam and hem allowances, notches, grain lines, and where a zip or a slit ends. Drafted for the body in the project, or for a person's own measures. Returns the number of pages, what was changed so that the garment can be worn with these measures, and how much cloth to buy for the usual widths. The file is replaced atomically.",
+            keys: &[],
+            hints: FILE_OUT,
+            schema: print_schema,
+            run: print,
         },
     ]
 }

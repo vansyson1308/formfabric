@@ -1379,4 +1379,9 @@ export const fr: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Le vêtement ouvert laisse la place à cette création. Annuler le fait revenir.",
   "Try again": "Réessayer",
   "The garment is being sewn on the body.": "Le vêtement est en cours de couture sur le corps.",
+  "Print the pattern and sew it yourself": "Imprimer le patron et le coudre soi-même",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Vos mesures en cm. Laissez vide pour utiliser le corps affiché.",
+  "Save A4 pages (PDF)": "Enregistrer les pages A4 (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name} : entre {low} et {high} cm.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} pages A4 enregistrées dans {path}. Achetez environ {metres} m de tissu en {width} m de large.",
 };

@@ -12,7 +12,7 @@ import { mountWorkspace } from './workspace';
 import { CaptionButtons } from './ui/caption-buttons';
 import { Commands, engineCommands, hasRequired } from './ui/commands';
 import { CommandPalette } from './ui/command-palette';
-import { Dialog, anyDialogOpen, askSaveChanges } from './ui/dialogs';
+import { Dialog, anyDialogOpen, askSaveChanges, promptName } from './ui/dialogs';
 import { el, q, revealApp, setText } from './ui/dom';
 import { enhanceAllSelects } from './ui/dropdown';
 import { exactInput } from './ui/exact-input';
@@ -54,7 +54,7 @@ const SHELL = '<div class="cv-app"><header class="cv-titlebar"></header><main cl
 const FONT_BASE = [9, 10, 11, 12, 13, 14, 16, 18];
 const FONT_SCALE = { small: 0.92, normal: 1, large: 1.1 };
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
-const ANDROID_EXPORTS = new Set(['exchange.export_dxf', 'fabric.export', 'export.run', 'gameready.run', 'schematic.export', 'component.save', 'capture.write']);
+const ANDROID_EXPORTS = new Set(['exchange.export_dxf', 'fabric.export', 'export.run', 'gameready.run', 'schematic.export', 'component.save', 'capture.write', 'design.print']);
 const offerCopy = async (path: string): Promise<void> => {
   const label = await saveOutside(path);
   if (label) toast(`${t('Saved a copy as')} ${label}`);
@@ -286,6 +286,13 @@ export function startApp(): void {
       home.leave();
       if (layout.get() === '2d') layout.set(formFactor() === 'phone' ? '3d' : 'split');
     },
+    place: async (name) => {
+      const near = `${((await savePlace()) ?? '').replace(/[^/\\]*$/, '')}${name}`;
+      if (nativeDialogs()) return pickPath('save', near, 'pdf');
+      const path = await promptName(t('Print the pattern and sew it yourself'), near, t('Save'));
+      return path && !/\.pdf$/i.test(path) ? `${path}.pdf` : path;
+    },
+    saved: (path) => { if (onAndroid()) void offerCopy(path); },
   });
   commands.add({ id: 'app.design', label: 'Design a garment', group: 'Window', icon: 'pen', enabled: () => link !== 'down', run: () => studio.open() });
 

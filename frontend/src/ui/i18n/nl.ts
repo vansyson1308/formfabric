@@ -1379,4 +1379,9 @@ export const nl: Record<string, string> = {
   "This design will replace the open garment. Undo brings it back.": "Het geopende kledingstuk maakt plaats voor dit ontwerp. Ongedaan maken brengt het terug.",
   "Try again": "Opnieuw proberen",
   "The garment is being sewn on the body.": "Het kledingstuk wordt op het lichaam genaaid.",
+  "Print the pattern and sew it yourself": "Patroon printen en zelf naaien",
+  "Your measures in cm. Leave them empty to use the body on screen.": "Je maten in cm. Laat leeg om het lichaam op het scherm te gebruiken.",
+  "Save A4 pages (PDF)": "A4-pagina's opslaan (PDF)",
+  "{name} has to be between {low} and {high} cm.": "{name} moet tussen {low} en {high} cm liggen.",
+  "{pages} A4 pages saved to {path}. Buy about {metres} m of cloth {width} m wide.": "{pages} A4-pagina's opgeslagen in {path}. Koop ongeveer {metres} m stof van {width} m breed.",
 };
