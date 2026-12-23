@@ -119,8 +119,8 @@ pub(crate) const FRONT_SHARE: f64 = 5.0;
 pub fn pattern(d: &Design, form: &dyn Form) -> Pattern {
     let mut c = cut(d, form.body());
     let (pieces, seams) = match d.kind {
-        Kind::Trousers => lower::trousers(&c, form),
-        Kind::Skirt => lower::skirt(&c, form),
+        Kind::Trousers => lower::trousers(&mut c, form),
+        Kind::Skirt => lower::skirt(&mut c, form),
         _ => bodice::draw(&mut c, form, d.get(Knob::Fit)),
     };
     Pattern { cut: c, pieces, seams }

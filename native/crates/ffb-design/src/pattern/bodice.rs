@@ -43,6 +43,36 @@ fn frame(c: &Cut, form: &dyn Form, n: &NeckLine) -> Frame {
     }
 }
 
+/// Moves the end of a slit to a corner of the side line when it would come too close beside one.
+pub(crate) fn meet(slit: f64, line: &[P]) -> f64 {
+    let inner = line.get(1..line.len() - 1).unwrap_or_default();
+    inner.iter().map(|p| p[1]).filter(|y| (y - slit).abs() < 25.0).min_by(|a, b| (a - slit).abs().total_cmp(&(b - slit).abs())).unwrap_or(slit)
+}
+
+/// Room the cloth keeps over the body at one height, from the room it has where its girth is given.
+fn room(a: f64, b: f64) -> f64 {
+    a.min(b).clamp(0.0, 30.0)
+}
+
+/// Adds points to a side line, drawn smooth from high to low, until the curve itself clears the body everywhere.
+/// `need` is the least half width at a height.
+pub(crate) fn clear(mut line: Vec<P>, need: &dyn Fn(f64) -> f64) -> Vec<P> {
+    const APART: f64 = 28.0;
+    for _ in 0..12 {
+        let drawn = Pen::at(line[0]).through("side", &line[1..]).done().trace("side");
+        let short = drawn
+            .iter()
+            .filter(|q| line.iter().all(|p| (p[1] - q[1]).abs() > APART))
+            .map(|q| [need(q[1]), q[1], need(q[1]) - q[0]])
+            .filter(|q| q[2] > 1.0)
+            .max_by(|a, b| a[2].total_cmp(&b[2]));
+        let Some([x, y, _]) = short else { break };
+        let at = line.iter().position(|p| p[1] < y).unwrap_or(line.len());
+        line.insert(at, [x, y]);
+    }
+    line
+}
+
 /// Half widths from the underarm line down to `y_end`, as (height from the line, half width), from high to low.
 /// Between the waist and the hip or the bust the cloth keeps at least the room it has at those lines.
 pub(crate) fn side_line(c: &Cut, form: &dyn Form, y0: f64, y_end: f64) -> Vec<P> {
@@ -50,26 +80,17 @@ pub(crate) fn side_line(c: &Cut, form: &dyn Form, y0: f64, y_end: f64) -> Vec<P>
     let mut table = vec![(b.y_hip, c.hip), (b.y_waist, c.waist), (y0, c.bust)];
     table.retain(|p| p.0 > y_end && p.0 <= y0);
     table.insert(0, (y_end, if y_end > c.y_hem + 1.0 { c.waist } else { c.hem }));
-    let girth = |y: f64| crate::cut::along(&table, y);
-    let half = |y: f64| girth(y) / 4.0;
+    let half = |y: f64| crate::cut::along(&table, y) / 4.0;
     let mut marks = vec![y0];
     marks.extend([b.y_waist, b.y_hip].into_iter().filter(|y| *y < y0 - 40.0 && *y > y_end + 25.0));
     marks.push(y_end);
-    let mut out: Vec<P> = Vec::new();
-    for w in marks.windows(2) {
-        out.push([half(w[0]), w[0] - y0]);
-        let room = |y: f64| girth(y) - form.around(y);
-        for k in 1..3 {
-            let t = f64::from(k) / 3.0;
-            let y = w[0] + (w[1] - w[0]) * t;
-            let need = (form.around(y) + room(w[0]).min(room(w[1])).min(30.0)) / 4.0;
-            if w[1] >= b.y_hip - 1.0 && need > half(y) + 3.0 {
-                out.push([need, y - y0]);
-            }
-        }
-    }
-    out.push([half(y_end), y_end - y0]);
-    out
+    let need = |t: f64| {
+        let y = t + y0;
+        let k = marks.iter().position(|m| *m <= y).unwrap_or(marks.len() - 1).max(1);
+        let spare = |y: f64| 4.0 * half(y) - form.around(y);
+        if y < b.y_hip - 1.0 { 0.0 } else { (form.around(y) + room(spare(marks[k - 1]), spare(marks[k]))) / 4.0 }
+    };
+    clear(marks.iter().map(|y| [half(*y), y - y0]).collect(), &need)
 }
 
 /// The hem from one side to the other: level when the sides hang straight, bowed when they flare so that every
@@ -174,7 +195,10 @@ pub(crate) fn draw(c: &mut Cut, form: &dyn Form, fit: f64) -> (Vec<Piece>, Vec<S
     let apart = needs_waist_seam(c, b.y_waist, b.y_hip);
     let y_end = if apart { b.y_waist } else { c.y_hem };
     let line = side_line(c, form, f.y0, y_end);
-    let slit = (!apart && c.y_slit > c.y_hem + 20.0).then_some(c.y_slit - f.y0);
+    let slit = (!apart && c.y_slit > c.y_hem + 20.0).then(|| meet(c.y_slit - f.y0, &line));
+    if let Some(y) = slit {
+        c.y_slit = y + f.y0;
+    }
     let widths: Vec<(f64, f64)> = line.iter().rev().map(|p| (p[1], p[0])).collect();
     let sides = Sides { line, slit };
     let piece = |part: Part| Piece {

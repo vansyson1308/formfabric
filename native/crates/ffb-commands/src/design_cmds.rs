@@ -13,10 +13,10 @@ use serde_json::{json, Value};
 use crate::sample_cmds::{assemble, no_skeleton, Info};
 use crate::{dispatch, Command, CommandError, Edit, Group, Session, DESTROY, READ};
 
-/// The sizes of the body on screen, kept until the project changes so that a moving slider does not measure again.
+/// The sizes of the body last asked for, by its id or by default, kept until the project changes so that a moving slider does not measure again.
 #[derive(Debug, Default)]
 pub struct DesignState {
-    sizes: Option<(u64, u32, ffb_design::Body)>,
+    sizes: Option<(u64, Option<u64>, ffb_design::Body)>,
 }
 
 fn bad(message: impl Into<String>) -> CommandError {
@@ -138,7 +138,7 @@ fn make_schema() -> Value {
 }
 
 fn body_for(s: &mut Session, a: &Value) -> Result<usize, CommandError> {
-    if s.bodies.is_empty() {
+    if s.bodies.is_empty() && a.get("body").is_none_or(Value::is_null) {
         dispatch(s, "body.load_default", &json!({"name": crate::body_cmds::default_name()}))?;
     }
     take::body(s, a)?.ok_or_else(no_skeleton)
@@ -160,7 +160,9 @@ fn blank(s: &Session, a: &Value) -> Result<ffb_pattern::Garment, CommandError> {
     g.wind = old.wind.clone();
     if old.design.is_some() && !old.fabrics.is_empty() {
         g.fabrics = old.fabrics.clone();
-        g.default_fabric = old.default_fabric;
+        let worn: Vec<Option<u32>> = old.panels.iter().map(|p| p.fabric.or(old.default_fabric)).collect();
+        let one = worn.first().copied().flatten().filter(|_| worn.windows(2).all(|w| w[0] == w[1]));
+        g.default_fabric = one.or(old.default_fabric);
         g.colorways = old.colorways.clone();
         g.active_colorway = old.active_colorway;
     }
@@ -209,15 +211,13 @@ fn build(s: &mut Session, a: &Value, wanted: &Design, spacing: Option<f64>, blan
     let bi = body_for(s, a)?;
     let info = Info::new(&s.bodies[bi]).ok_or_else(no_skeleton)?;
     let form = figure::Figure::new(&info);
-    let body = ffb_design::Form::body(&form).clone();
-    if !body.sound() {
-        return Err(CommandError::new("invalid_geometry", "this body has measurements no garment can be drafted for"));
-    }
+    let body = take::sound(ffb_design::Form::body(&form).clone())?;
     let (d, _) = repair(wanted, &body, None);
     let drawn = pattern(&d, &form);
     let title = ffb_design::describe(&d, &body, l);
     let draft = tailor::draft(&drawn, &info, title.clone(), l);
     let table = tailor::table(&draft);
+    crate::sim_cmds::halt(s);
     let before = std::mem::replace(&mut s.garment, blank);
     let history = std::mem::take(&mut s.history);
     let sewn = assemble(s, &info, &draft, spacing, &table);
@@ -233,6 +233,7 @@ fn build(s: &mut Session, a: &Value, wanted: &Design, spacing: Option<f64>, blan
     s.garment.design = Some(give::design(&d));
     s.record(Edit::Garment { label: "Design".into(), before: Box::new(before), after: Box::new(s.garment.clone()) });
     let mut out = give::preview(wanted, &body, None, l);
+    out["sizes"] = give::sizes(&drawn.cut, &body);
     out["title"] = json!(title);
     out["body"] = json!(s.bodies[bi].id);
     out["body_name"] = json!(s.bodies[bi].name);

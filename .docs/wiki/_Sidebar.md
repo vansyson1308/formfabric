@@ -15,6 +15,7 @@
 - [[Manual-Android-and-Touch]]
 
 **Making the garment**
+- [[Designing-by-Choosing]]
 - [[Pattern-Drafting]]
 - [[Sewing]]
 - [[Bodies-and-Placement]]

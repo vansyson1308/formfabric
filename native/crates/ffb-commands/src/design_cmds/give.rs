@@ -1,4 +1,4 @@
-use ffb_design::{check, cut, describe, explain_change, explain_finding, repair, sketch, Body, Change, Cut, Design, Knob, Lang, Level, Role, KNOBS};
+use ffb_design::{check, describe, explain_change, explain_finding, pattern, repair, sketch, Body, Change, Cut, Design, Knob, Lang, Level, Role, KNOBS};
 use serde_json::{json, Value};
 
 fn tenth(x: f64) -> f64 {
@@ -16,7 +16,7 @@ pub(super) fn design(d: &Design) -> Value {
     out
 }
 
-fn sizes(c: &Cut, b: &Body) -> Value {
+pub(super) fn sizes(c: &Cut, b: &Body) -> Value {
     let top = if c.kind.has_bodice() { b.y_shoulder } else { b.y_waist };
     let mut out = json!({"length": tenth(top - c.y_hem), "waist": tenth(c.waist), "hip": tenth(c.hip)});
     if c.kind.has_bodice() {
@@ -63,5 +63,5 @@ pub(super) fn preview(wanted: &Design, b: &Body, hold: Option<Knob>, l: Lang) ->
             json!({"role": role, "closed": s.closed, "points": s.points.iter().map(|p| [tenth(p[0]), tenth(p[1])]).collect::<Vec<_>>()})
         })
         .collect();
-    json!({"design": design(&d), "wearable": !found.iter().any(|f| f["stop"] == true), "summary": describe(&d, b, l), "changes": changed, "findings": found, "sizes": sizes(&cut(&d, b), b), "height": tenth(b.height), "sketch": strokes})
+    json!({"design": design(&d), "wearable": !found.iter().any(|f| f["stop"] == true), "summary": describe(&d, b, l), "changes": changed, "findings": found, "sizes": sizes(&pattern(&d, b).cut, b), "height": tenth(b.height), "sketch": strokes})
 }

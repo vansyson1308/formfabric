@@ -28,7 +28,8 @@ pub(crate) fn set_in(c: &mut Cut, form: &dyn Form, _fit: f64, pieces: &mut Vec<P
         if cap_length(half, m) < edge { low = m } else { high = m }
     }
     let rise = 0.5 * (low + high);
-    let below = (c.sleeve - 0.5 * rise).max(30.0);
+    let below = (c.sleeve - rise).max(30.0);
+    c.sleeve = rise + below;
     let hem = 0.5 * c.sleeve_hem;
     let wide = hem > half + 5.0;
     let elbow = (wide && below > 180.0).then(|| [half * 0.98, -0.5 * below]);

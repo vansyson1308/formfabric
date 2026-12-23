@@ -102,17 +102,22 @@ fn overlay(session: &mut Session) {
     }
 }
 
+/// Stops the simulation and drops its cloth, before or after the garment is replaced by another one.
+pub(crate) fn halt(session: &mut Session) {
+    session.sim.running.store(false, Ordering::Release);
+    session.sim.generation.fetch_add(1, Ordering::AcqRel);
+    let mut c = runtime::lock(&session.sim.core);
+    c.stepper = None;
+    c.solid = 0;
+    c.stats = Default::default();
+}
+
 pub(crate) fn after_change(session: &mut Session, command: &str) {
-    if command.starts_with("file.") || command == "sample.load" {
+    if command.starts_with("file.") || matches!(command, "sample.load" | "design.make") {
         session.sim.seen.clear();
     }
-    if matches!(command, "file.new" | "file.open" | "sample.load") {
-        session.sim.running.store(false, Ordering::Release);
-        session.sim.generation.fetch_add(1, Ordering::AcqRel);
-        let mut c = runtime::lock(&session.sim.core);
-        c.stepper = None;
-        c.solid = 0;
-        c.stats = Default::default();
+    if matches!(command, "file.new" | "file.open" | "sample.load" | "design.make") {
+        halt(session);
     }
     overlay(session);
     let core = session.sim.core.clone();

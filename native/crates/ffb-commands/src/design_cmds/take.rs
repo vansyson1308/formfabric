@@ -80,19 +80,18 @@ pub(super) fn body(s: &Session, a: &Value) -> Result<Option<usize>, CommandError
 
 pub(super) fn sizes(s: &mut Session, a: &Value) -> Result<Body, CommandError> {
     let asked = a.get("body").and_then(Value::as_u64);
-    if let Some((epoch, id, body)) = &s.design.sizes {
-        if *epoch == s.epoch && asked.is_none_or(|x| x == u64::from(*id)) {
-            return Ok(body.clone());
-        }
+    if let Some((_, _, body)) = s.design.sizes.as_ref().filter(|(epoch, which, _)| *epoch == s.epoch && *which == asked) {
+        return Ok(body.clone());
     }
     let Some(i) = body(s, a)? else { return Ok(Body::default()) };
     let info = Info::new(&s.bodies[i]).ok_or_else(crate::sample_cmds::no_skeleton)?;
-    let found = figure::sizes(&info);
-    if !found.sound() {
-        return Ok(Body::default());
-    }
-    s.design.sizes = Some((s.epoch, s.bodies[i].id, found.clone()));
+    let found = sound(figure::sizes(&info))?;
+    s.design.sizes = Some((s.epoch, asked, found.clone()));
     Ok(found)
+}
+
+pub(super) fn sound(b: Body) -> Result<Body, CommandError> {
+    if b.sound() { Ok(b) } else { Err(CommandError::new("invalid_geometry", "this body has measurements no garment can be drafted for")) }
 }
 
 pub(super) fn colour(text: &str) -> Result<[f32; 3], CommandError> {

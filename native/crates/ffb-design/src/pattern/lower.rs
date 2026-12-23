@@ -5,11 +5,22 @@ use super::{seam, whole, Form, Part, Piece, Seam, FRONT_SHARE};
 
 const BAND: f64 = 36.0;
 const BACK_RISE: f64 = 22.0;
+const LEAST_INSEAM: f64 = 30.0;
 
 /// The straight widths of half a skirt piece by depth below its top edge, and the ring it is bent into.
 struct Skirt {
     depths: Vec<P>,
     radius: Option<f64>,
+}
+
+/// More depths where a body that is rounder than a straight line between the given ones needs them.
+fn over_hips(mut shape: Skirt, form: &dyn Form, level: f64) -> Skirt {
+    let given = shape.depths.clone();
+    let hip = level - form.body().y_hip;
+    let spare = |d: f64| 4.0 * at(&given, d) - form.around(level - d);
+    let need = |t: f64| if -t > hip + 1.0 { 0.0 } else { (form.around(level + t) + spare(0.0).min(spare(hip)).clamp(0.0, 30.0)) / 4.0 };
+    shape.depths = super::bodice::clear(given.iter().map(|p| [p[0], -p[1]]).collect(), &need).into_iter().map(|p| [p[0], -p[1]]).collect();
+    shape
 }
 
 fn at(depths: &[P], d: f64) -> f64 {
@@ -120,10 +131,14 @@ impl Skirt {
     }
 }
 
-fn skirt_pieces(c: &Cut, form: &dyn Form, level: f64, top: f64) -> [Piece; 2] {
+fn skirt_pieces(c: &mut Cut, form: &dyn Form, level: f64, top: f64) -> [Piece; 2] {
     let b = form.body();
-    let shape = skirt_shape(top, [c.hip / 4.0, (level - b.y_hip).max(60.0)], [c.hem / 4.0, level - c.y_hem]);
-    let slit = (c.y_slit > c.y_hem + 20.0).then_some(level - c.y_slit);
+    let shape = over_hips(skirt_shape(top, [c.hip / 4.0, (level - b.y_hip).max(60.0)], [c.hem / 4.0, level - c.y_hem]), form, level);
+    let line: Vec<P> = shape.depths.iter().map(|p| [p[0], -p[1]]).collect();
+    let slit = (c.y_slit > c.y_hem + 20.0).then(|| -super::bodice::meet(c.y_slit - level, &line));
+    if let Some(d) = slit {
+        c.y_slit = level - d;
+    }
     let widths: Vec<(f64, f64)> = shape.depths.iter().rev().map(|p| (-p[1], p[0])).collect();
     [Part::SkirtFront, Part::SkirtBack].map(|part| Piece {
         part,
@@ -141,9 +156,9 @@ fn sides(front: usize, back: usize, names: [&'static str; 2]) -> [Seam; 2] {
 }
 
 /// Adds the skirt of a dress under the waist of pieces 0 and 1.
-pub(crate) fn below_waist(c: &Cut, form: &dyn Form, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
+pub(crate) fn below_waist(c: &mut Cut, form: &dyn Form, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
     let n = pieces.len();
-    let top = pieces[0].widths[0].1;
+    let top = (pieces[0].outline.length("hem") + pieces[1].outline.length("hem")) / 4.0;
     pieces.extend(skirt_pieces(c, form, form.body().y_waist, top));
     seams.extend(sides(n, n + 1, ["skirt side left", "skirt side right"]));
     for (name, upper, lower) in [("waist front", 0, n), ("waist back", 1, n + 1)] {
@@ -151,8 +166,10 @@ pub(crate) fn below_waist(c: &Cut, form: &dyn Form, pieces: &mut Vec<Piece>, sea
     }
 }
 
-pub(crate) fn skirt(c: &Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
-    let y_band = form.body().y_waist + 10.0;
+/// A skirt hangs from a straight band across the waist, long enough for the body at both its edges.
+pub(crate) fn skirt(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
+    let y_band = form.body().y_waist + 0.5 * BAND;
+    c.waist = c.waist.max(form.around(y_band - BAND) + 8.0).max(form.around(y_band) + 8.0);
     let mut pieces: Vec<Piece> = skirt_pieces(c, form, y_band - BAND, c.waist / 4.0).into();
     let half = 0.5 * c.waist;
     let front = c.waist / 4.0 + FRONT_SHARE;
@@ -174,6 +191,8 @@ struct Leg {
     raise: f64,
     y_hip: f64,
     y_fork: f64,
+    /// Where the side starts to bend in, the same for front and back.
+    y_side: f64,
     y_hem: f64,
     hem: f64,
     /// How far out the hem ends at the side, the same for front and back so that their side seams match.
@@ -186,7 +205,7 @@ impl Leg {
         let fork = [-self.fork, self.y_fork];
         let hip = [self.hip, self.y_hip];
         let deep = self.y_hip - self.y_fork;
-        let low = [self.hip, self.y_fork];
+        let low = [self.hip, self.y_side];
         let bow = [0.0, self.y_hip];
         Pen::at(inner)
             .line("hem", outer)
@@ -203,29 +222,35 @@ fn crotch_room(c: &Cut, hip: f64) -> f64 {
     (5.0 + 0.07 * (c.hip - hip - 35.0)).clamp(3.0, 25.0)
 }
 
-pub(crate) fn trousers(c: &Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
+/// Legs as short as the crotch are cut long enough for the back inseam, which leans further, to match the front.
+pub(crate) fn trousers(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
     let b = form.body();
     let level = b.y_waist - 4.0;
     let hip = c.hip / 4.0;
     let fork = (c.thigh - 2.0 * hip).clamp(0.09 * b.hip, 0.24 * b.hip);
+    let y_fork = b.y_crotch - crotch_room(c, b.hip) - level;
     let leg = |back: bool| Leg {
         waist: c.waist / 4.0,
         hip,
         fork: fork * if back { 0.66 } else { 0.34 },
         raise: if back { BACK_RISE } else { 0.0 },
         y_hip: (b.y_hip - level).min(-80.0),
-        y_fork: b.y_crotch - crotch_room(c, b.hip) - level,
+        y_fork,
+        y_side: y_fork,
         y_hem: c.y_hem - level,
         hem: 0.5 * c.leg_hem + if back { 8.0 } else { -8.0 },
         foot: 0.5 * hip - 0.25 * fork + 0.25 * c.leg_hem,
     };
-    let y_fork = leg(false).y_fork;
     let across = |l: &Leg| l.foot - l.hem + l.fork;
-    let inseam = across(&leg(false)).hypot(y_fork - (c.y_hem - level));
-    let widths = vec![(c.y_hem - level, c.leg_hem), (y_fork, 2.0 * hip + fork), (0.0, 4.0 * hip)];
+    let (near, far) = (across(&leg(false)), across(&leg(true)));
+    let drop = (y_fork - (c.y_hem - level)).max((far * far - near * near).max(0.0).sqrt().hypot(LEAST_INSEAM));
+    let inseam = near.hypot(drop);
+    let y_hem = y_fork - drop;
+    let widths = vec![(y_hem, c.leg_hem), (y_fork, 2.0 * hip + fork), (0.0, 4.0 * hip)];
     let piece = |back: bool, side: i8| {
         let mut leg = leg(back);
-        leg.y_fork = leg.y_hem + (inseam.powi(2) - across(&leg).powi(2)).max(400.0).sqrt();
+        leg.y_hem = y_hem;
+        leg.y_fork = y_hem + (inseam.powi(2) - across(&leg).powi(2)).sqrt();
         let drawn = leg.outline();
         let outline = if (side < 0) != back { drawn.flipped() } else { drawn };
         Piece { part: if back { Part::LegBack } else { Part::LegFront }, side, outline, level, widths: widths.clone(), fan: None, notches: vec![("side", 0.5)] }
@@ -240,5 +265,6 @@ pub(crate) fn trousers(c: &Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
         pair("centre front", "rise", 0, 1),
         pair("centre back", "rise", 2, 3),
     ];
+    c.y_hem = y_hem + level;
     (pieces, seams)
 }

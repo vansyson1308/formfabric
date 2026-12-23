@@ -220,7 +220,7 @@ export function assemble(host: HTMLElement, deps: ShellDeps): void {
     view.redraw();
   });
   const refreshed = async (name: string): Promise<void> => {
-    const fresh = name === 'file.new' || name === 'file.open' || name === 'sample.load' || name === 'exchange.import_dxf';
+    const fresh = name === 'file.new' || name === 'file.open' || name === 'sample.load' || name === 'design.make' || name === 'exchange.import_dxf';
     if (fresh) { view.tool.cancel(); sel.clear(); }
     await doc.refresh();
     if (fresh || name === 'tight.cut') view.frame();
