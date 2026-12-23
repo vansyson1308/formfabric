@@ -84,13 +84,20 @@ def test_every_kind_of_garment_hangs_where_it_was_drafted_with_its_seams_closed(
     drape(run, run("design.make", design=design))
 
 
-def test_pockets_stay_on_the_outside_of_the_front(run):
-    made = run("design.make", design={"kind": "ba_ba"})
+@pytest.mark.parametrize("kind", ["shirt", "ba_ba", "hoodie"])
+def test_pockets_stay_sewn_to_the_outside_of_the_front(run, kind):
+    made = run("design.make", design={"kind": kind})
+    run("sim.reset")
+    was = heights(run, made)
     drape(run, made)
+    now = heights(run, made)
+    sewn = [name for name in was if name.startswith("Pocket")]
+    assert sewn
+    for name in sewn:
+        assert now[name] == pytest.approx(was[name], abs=60), f"{name} from {was[name]} to {now[name]}"
     at = {p["name"]: run("sim.positions", panel=p["id"])["positions"] for p in made["panels"]}
     fronts = [q for name, points in at.items() if name.startswith("Front") for q in points]
     pockets = [q for name, points in at.items() if name.startswith("Pocket") for q in points]
-    assert pockets
     outside = 0
     for x, y, z in pockets:
         near = min(fronts, key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)

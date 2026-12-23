@@ -187,7 +187,7 @@ pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Opt
         let points = own.iter().map(|n| Point { p: shift(n.p), h_in: n.h_in, h_out: n.h_out, ..Point::default() }).collect();
         let id = s.garment.next_id();
         if let Some(i) = s.garment.index_of(ids[on]) {
-            s.garment.panels[i].inner.push(Inner { id, points, kind: InnerKind::Polygon, closed: true, ..Inner::default() });
+            s.garment.panels[i].inner.push(Inner { id, points, kind: InnerKind::Polygon, closed: true, role: InnerRole::Fold, ..Inner::default() });
         }
         nets.push((ids[on], id));
     }
