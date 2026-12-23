@@ -194,6 +194,7 @@ const WORDS: &[(&str, &[Act])] = &[
     ("việt nam|miền nam", &[Nothing]),
     ("tay phồng|tay bồng|puff sleeves", &[Later]),
     ("trễ vai|lệch vai|hở vai|hở lưng|hai dây|cúp ngực", &[Later]),
+    ("lưng thun|lưng chun|cạp thun|cạp chun|elastic waist", &[Later]),
     ("bèo|nhún|xếp ly|ren|nơ|túi|mũ|peplum|đuôi cá|đai|thắt lưng|thêu", &[Later]),
     ("hoa|hoa tiết|hoạ tiết|kẻ|kẻ sọc|chấm bi|ca rô", &[Later]),
     ("áo khoác|áo vest|đồ bơi|đồ ngủ|yếm", &[Later]),
@@ -621,6 +622,10 @@ impl Reading {
                 Wish::HemAt(m) => d.set(Knob::Length, length_for(kind, b, top - m.y(b))),
             }
         }
+        let says = |knob: Knob| self.wishes.iter().any(|w| matches!(w, Wish::Set(k, _) | Wish::Shift(k, _) if *k == knob));
+        if says(Knob::SleeveFlare) && !says(Knob::Sleeve) && kind.has_bodice() && d.get(Knob::Sleeve) < 5.0 {
+            d.set(Knob::Sleeve, 65.0);
+        }
         for (k, v) in crate::KNOBS.map(|k| (k, d.get(k))) {
             d.set(k, v.round());
         }
@@ -661,6 +666,19 @@ mod tests {
             assert_eq!(made(a).1, made(b).1, "{a}");
             assert_eq!(made(a).0.colour, made(b).0.colour, "{a}");
         }
+    }
+
+    #[test]
+    fn flared_sleeves_asked_for_on_a_sleeveless_dress_come_with_the_sleeves() {
+        assert_eq!(on(Kind::Dress, "đầm đỏ").get(Knob::Sleeve), 0.0);
+        assert!(on(Kind::Dress, "tay loe").get(Knob::Sleeve) > 50.0);
+        assert_eq!(on(Kind::Dress, "không tay").get(Knob::Sleeve), 0.0);
+    }
+
+    #[test]
+    fn an_elastic_waist_is_not_taken_for_jersey() {
+        let r = read("quần dài lưng thun");
+        assert_eq!((r.kind, r.cloth, r.later.as_slice()), (Some(Kind::Trousers), None, ["lưng thun".to_string()].as_slice()));
     }
 
     #[test]

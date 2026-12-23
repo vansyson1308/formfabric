@@ -2,6 +2,18 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## Unreleased · a design becomes a sewn garment
+
+- `ffb-design/src/pattern/` :: `pattern` · draws the pieces of any design flat, to the finished sizes of its `Cut`: whole front and back, set-in sleeves, a stand collar, skirts, a waistband, legs. It asks a figure through the `Form` trait only for girths, surface lengths and where the shoulder and neck are, so a tape measure (`Body`) and a 3D body give the same pattern logic, and the tests need no body. They hold over 1,500 random designs on five bodies: outlines simple, both sides of every seam within 1.2 percent (the sleeve cap eases in up to 6), girths within 2.5 percent of what `cut` promises.
+- `pattern/lower.rs` :: `Skirt` · flare goes into the whole width, not into the side seams: the piece is part of a ring whose arcs have exactly the wanted length at every depth. `Piece::unfanned` turns a point back, and the placing on the body works on that.
+- `pattern/lower.rs` :: `below_waist` · a dress whose skirt would lean out more than 0.3 per unit of length at the side is cut apart at the waist.
+- `pattern/lower.rs` :: `trousers` · front and back end at the same point at the side hem, and the back crotch is set so the inseams match; the sample trousers leave a few millimetres to the stitch.
+- `sample_cmds.rs` :: `assemble` · the part of `sample.load` that draws, notches, sews and places a `Draft`, now shared with `design.make`. A notch may sit anywhere along an edge, and pieces can be laid out side by side on the pattern table; the samples pass no table and stay where they were.
+- `sample_cmds/fit.rs` · `lower_sleeve` places a long sleeve in rings along the upper arm and on past the elbow; `collar` stands a band on the neck edge. Samples have no `widths` on their sleeves and are placed as before.
+- `design_cmds.rs` :: `make` · works on a blank garment with its own history and records one `Edit::Garment`, so one undo brings the old garment back. When the default body has to be loaded first, both steps are in one group. The cloth is kept when the garment replaced was itself designed; a garment from elsewhere starts from cotton.
+- `design_cmds.rs` :: `DesignState` · the body's sizes are kept until the epoch changes: measuring slices the whole mesh, and `design.preview` runs on every slider move.
+- `ffb-pattern` :: `Garment::design` · the choices are saved in the project, so it can be designed further after opening. Editing panels by hand does not touch it; making the design again replaces those edits.
+
 ## Unreleased · designing by choosing
 
 - `ffb-design` · new crate with no dependencies and no input or output. A garment is a kind, a neck shape and up to eight knobs from 0 to 100 (`design.rs`); `cut.rs` turns them into finished sizes on a body; `rules.rs` says whether a person can wear the result. Nothing calls it yet: the drafting commands come next.

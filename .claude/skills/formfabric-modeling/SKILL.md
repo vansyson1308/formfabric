@@ -40,11 +40,12 @@ The tool reference below is generated from the engine's command registry by `./f
 
 ## Sewing and draping
 
-1. Fastest start: `sample_list`, then `sample_load` with `name` tshirt, skirt or dress and `force` true (it replaces an unsaved project; ask first). It drafts the panels, sews them, loads the default body and places the panels.
-2. Own patterns: draft the panels, then `sew_segment` (one outline segment to another), `sew_multi` or `sew_auto`; `sew_check` reports length mismatches before the drape. Assign a fabric with `fabric_presets`, `fabric_create` and `fabric_assign`; `body_load_default` brings a body and `place_panel` or `arrange_place` puts panels around it.
-3. Drape: `sim_reset` (frame zero, placed state), then `sim_step` with `frames` (about 60 to 120 settles a sample) or `sim_start` and `sim_stop` for a background run; `sim_state` reports the frame, vertex count and seam gap. Pins (`pin_add`) hold points; `sim_settings` with `preset` fast, normal, quality or final trades speed for accuracy.
-4. Look at it: `map_show` streams strain, stress, pressure, fit or thickness maps; `map_stats` returns numbers without changing the display.
-5. Every change from the window or an agent shares the one document, so tell the person before `sample_load` with `force` replaces it.
+1. From what the person wants: pass their own words to `design_read` (Vietnamese or English), show them its `summary` and `changes`, then `design_make` with the returned `design`, `colour` and `cloth`. `design_ideas` offers variations, and `design_read` again changes the design on screen ('longer, less full'). `design_make` replaces the garment as one undo step; say so first when the open garment is not a design.
+2. Fastest start: `sample_list`, then `sample_load` with `name` tshirt, skirt or dress and `force` true (it replaces an unsaved project; ask first). It drafts the panels, sews them, loads the default body and places the panels.
+3. Own patterns: draft the panels, then `sew_segment` (one outline segment to another), `sew_multi` or `sew_auto`; `sew_check` reports length mismatches before the drape. Assign a fabric with `fabric_presets`, `fabric_create` and `fabric_assign`; `body_load_default` brings a body and `place_panel` or `arrange_place` puts panels around it.
+4. Drape: `sim_reset` (frame zero, placed state), then `sim_step` with `frames` (about 60 to 120 settles a sample) or `sim_start` and `sim_stop` for a background run; `sim_state` reports the frame, vertex count and seam gap. Pins (`pin_add`) hold points; `sim_settings` with `preset` fast, normal, quality or final trades speed for accuracy.
+5. Look at it: `map_show` streams strain, stress, pressure, fit or thickness maps; `map_stats` returns numbers without changing the display.
+6. Every change from the window or an agent shares the one document, so tell the person before `sample_load` with `force` replaces it.
 
 ## Exporting and the Live Link
 

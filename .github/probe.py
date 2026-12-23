@@ -24,7 +24,7 @@ def one(item):
     name, d = item
     t = time.time()
     try:
-        s = ffb_engine.Session()
+        s = ffb_engine.Engine()
         m = call(s, "design.make", design=d, lang="vi")
         out = {"title": m["title"], "changes": [c["text"] for c in m["changes"]], "seams": {x["name"]: x["mismatch"] for x in m["seams"]}, "panels": {p["name"]: p["vertices"] for p in m["panels"]}}
         files = {}

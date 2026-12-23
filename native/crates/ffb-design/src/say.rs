@@ -100,7 +100,8 @@ pub fn describe(d: &Design, b: &Body, l: Lang) -> String {
         y if y > b.y_knee - 35.0 => l.pick("to the knee", "ngang gối"),
         y if y > 0.65 * b.y_knee => l.pick("below the knee", "qua gối"),
         y if y > 0.35 * b.y_knee => l.pick("to the calf", "ngang bắp chân"),
-        _ => l.pick("to the ankle", "dài đến mắt cá"),
+        y if y > 0.13 * b.y_knee => l.pick("to the ankle", "dài đến mắt cá"),
+        _ => l.pick("floor length", "dài chấm gót"),
     });
     if d.kind.has_bodice() {
         parts.push(neck_name(d.neck, l));

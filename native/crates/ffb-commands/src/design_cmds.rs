@@ -27,7 +27,7 @@ fn options_schema() -> Value {
     json!({"type": "object", "properties": {"lang": take::lang_schema()}, "required": [], "additionalProperties": false})
 }
 
-fn options(_: &mut Session, a: &Value) -> Result<Value, CommandError> {
+fn options(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let l = take::lang(a);
     let kinds: Vec<Value> = Kind::ALL
         .into_iter()
@@ -37,7 +37,7 @@ fn options(_: &mut Session, a: &Value) -> Result<Value, CommandError> {
             json!({"id": k.id(), "label": kind_name(k, l), "knobs": knobs, "necks": necks, "design": give::design(&Design::new(k))})
         })
         .collect();
-    Ok(json!({"kinds": kinds}))
+    Ok(json!({"kinds": kinds, "project": {"design": s.garment.design, "panels": s.garment.panels.len()}}))
 }
 
 fn read_schema() -> Value {
@@ -248,7 +248,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "design_options",
             group: Group::Pattern,
             label: "Design Choices",
-            description: "The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from.",
+            description: "The garments that can be designed by choosing (top, dress, áo dài, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, and its number of panels.",
             keys: &[],
             hints: READ,
             schema: options_schema,
