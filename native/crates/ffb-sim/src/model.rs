@@ -31,6 +31,7 @@ pub struct Model {
     pub friction: Vec<f64>,
     pub thickness: Vec<f64>,
     pub layer: Vec<i32>,
+    pub covers: Vec<crate::Cover>,
     pub adj_start: Vec<u32>,
     pub adj: Vec<Adj>,
     pub colors: Vec<Vec<u32>>,
@@ -146,6 +147,7 @@ impl Model {
                 }
             }
         }
+        model.covers = cloth.covers.iter().filter(|c| (c.a as usize) < n && c.over.iter().all(|&i| (i as usize) < n)).copied().collect();
         model.layer = (0..n).map(|i| cloth.vertex_layer.get(i).copied().unwrap_or(0)).collect();
 
         let mut edges: HashMap<(u32, u32), Vec<EdgeFace>> = HashMap::new();

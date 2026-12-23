@@ -5,10 +5,11 @@ use ffb_mesh::hash::Fnv;
 use ffb_mesh::layout;
 use ffb_mesh::PanelMesh;
 use ffb_pattern::sew::{self, Binding, MeshView};
-use ffb_pattern::Garment;
+use ffb_pattern::{Garment, Panel, Point};
 use ffb_sim::{Cloth, Collider, PinPoint, SeamBind, SeamPair};
 
 use super::adapter;
+use super::covers;
 use super::drape::placement_signature;
 use super::gather;
 use super::seams;
@@ -54,6 +55,10 @@ impl Derived {
         self.list.push((base, bits, index));
         index
     }
+}
+
+fn outline(points: &[Point]) -> Vec<[f64; 2]> {
+    points.iter().map(|p| p.p).collect()
 }
 
 fn physical_for(garment: &Garment, fabric: Option<u32>) -> (u32, Physical) {
@@ -188,6 +193,13 @@ pub(crate) fn assemble(garment: &Garment, mesh: &mut MeshState, bodies: &[ffb_bo
                 }
             }
         }
+    }
+    for (top, under, id) in covers::sewn_on(garment) {
+        let flat = |p: &Panel| Some(covers::Flat { points: &meshes.get(&p.id)?.positions, base: slices.iter().find(|s| s.id == p.id)?.start, triangles: tri_ranges.get(&p.id).map(|r| &cloth.triangles[r.0..r.0 + r.1])? });
+        let (Some(a), Some(b), Some(line)) = (flat(top), flat(under), under.inner.iter().find(|i| i.id == id)) else { continue };
+        let made = covers::between(&a, &b, &outline(&top.outline), &outline(&line.points));
+        let held: Vec<u32> = cloth.binds.iter().map(|b| b.a).collect();
+        cloth.covers.extend(made.into_iter().filter(|c| !held.contains(&c.a)));
     }
     folds.extend(seams::seam_folds(garment, &cloth.triangles, &joined));
     let mut derived = Derived::default();

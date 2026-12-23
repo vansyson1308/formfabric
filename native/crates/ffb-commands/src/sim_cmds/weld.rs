@@ -107,6 +107,12 @@ pub(crate) fn compress(cloth: Cloth, pairs: &[[u32; 2]]) -> (Cloth, Option<Vec<u
             out.folds.push(ffb_sim::Fold { edge: e, opposite: o, ..*f });
         }
     }
+    for c in &cloth.covers {
+        let (a, t) = (at(c.a), c.over.map(at));
+        if !t.contains(&a) && t[0] != t[1] && t[1] != t[2] && t[0] != t[2] {
+            out.covers.push(ffb_sim::Cover { a, over: t, ..*c });
+        }
+    }
     out.pins = welded_pins(&cloth.pins, &of);
     (out, Some(of))
 }

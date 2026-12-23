@@ -84,6 +84,24 @@ def test_every_kind_of_garment_hangs_where_it_was_drafted_with_its_seams_closed(
     drape(run, run("design.make", design=design))
 
 
+def worn_triangles(run, panel):
+    at = run("sim.positions", panel=panel)["positions"]
+    return [[at[v] for v in t] for t in run("mesh.get", panel=panel)["triangles"]]
+
+
+def depth_at(triangles, x, y):
+    found = []
+    for a, b, c in triangles:
+        area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(area) < 1e-6:
+            continue
+        s = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / area
+        t = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / area
+        if min(s, t, 1 - s - t) >= -1e-6:
+            found.append(a[2] + s * (b[2] - a[2]) + t * (c[2] - a[2]))
+    return max(found, default=None)
+
+
 @pytest.mark.parametrize("kind", ["shirt", "ba_ba", "hoodie"])
 def test_pockets_stay_sewn_to_the_outside_of_the_front(run, kind):
     made = run("design.make", design={"kind": kind})
@@ -95,14 +113,12 @@ def test_pockets_stay_sewn_to_the_outside_of_the_front(run, kind):
     assert sewn
     for name in sewn:
         assert now[name] == pytest.approx(was[name], abs=60), f"{name} from {was[name]} to {now[name]}"
-    at = {p["name"]: run("sim.positions", panel=p["id"])["positions"] for p in made["panels"]}
-    fronts = [q for name, points in at.items() if name.startswith("Front") for q in points]
-    pockets = [q for name, points in at.items() if name.startswith("Pocket") for q in points]
-    outside = 0
-    for x, y, z in pockets:
-        near = min(fronts, key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)
-        outside += z > near[2] - 1
-    assert outside > 0.95 * len(pockets)
+    fronts = [t for p in made["panels"] if p["name"].startswith("Front") for t in worn_triangles(run, p["id"])]
+    points = [q for p in made["panels"] if p["name"].startswith("Pocket") for q in run("sim.positions", panel=p["id"])["positions"]]
+    over = [z - height for x, y, z in points for height in [depth_at(fronts, x, y)] if height is not None]
+    assert len(over) > 0.8 * len(points)
+    inside = [round(d, 1) for d in over if d < -3]
+    assert len(inside) < 0.05 * len(over), f"{len(inside)} of {len(over)} points inside: {sorted(inside)[:8]}"
 
 
 def test_pleats_lie_folded_in_three_layers(run):

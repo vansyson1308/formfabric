@@ -4,6 +4,7 @@ pub mod bvh;
 pub mod collide;
 pub mod contact;
 mod correct;
+mod cover;
 pub mod dat;
 pub mod energy;
 pub mod external;
@@ -38,6 +39,16 @@ pub struct Cloth {
     pub pins: Vec<PinPoint>,
     pub binds: Vec<SeamBind>,
     pub corner_rest: Vec<[[f32; 2]; 3]>,
+    pub covers: Vec<Cover>,
+}
+
+/// Vertex `a` belongs `gap` outside the point `w` of triangle `over`, on the side its normal points to.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Cover {
+    pub a: u32,
+    pub over: [u32; 3],
+    pub w: [f32; 3],
+    pub gap: f32,
 }
 
 pub const WELDED: u32 = u32::MAX;

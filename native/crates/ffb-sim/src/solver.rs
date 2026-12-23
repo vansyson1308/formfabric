@@ -536,6 +536,7 @@ impl Solver {
     }
 
     pub(crate) fn finish_frame(&mut self) {
+        self.cover_frame();
         self.untangle_frame();
         self.hold_seams();
         for p in self.pins.iter_mut() {
