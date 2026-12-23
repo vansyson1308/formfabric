@@ -1,7 +1,7 @@
 name: probe
 on:
   push:
-    branches: ['design/draft-garments']
+    branches: ['design/draft-garments', 'tmp/dump']
 concurrency:
   group: probe
   cancel-in-progress: true

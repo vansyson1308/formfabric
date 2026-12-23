@@ -98,6 +98,27 @@ impl Core {
     }
 
     pub fn install(&mut self, assembled: Assembled) {
+        if let Ok(path) = std::env::var("FFB_DUMP") {
+            use std::fmt::Write;
+            let c = &assembled.cloth;
+            let mut o = String::new();
+            for p in &c.positions { let _ = writeln!(o, "x {} {} {}", p[0], p[1], p[2]); }
+            for p in &c.rest { let _ = writeln!(o, "r {} {}", p[0], p[1]); }
+            for (i, t) in c.triangles.iter().enumerate() { let _ = writeln!(o, "t {} {} {} {} {}", t[0], t[1], t[2], c.triangle_material[i], c.triangle_grain[i]); }
+            for (i, v) in c.vertex_panel.iter().enumerate() { let _ = writeln!(o, "v {} {}", v, c.vertex_layer[i]); }
+            for m in &c.materials { let _ = writeln!(o, "m {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}", m.stretch_weft, m.stretch_warp, m.shear, m.bending_weft, m.bending_warp, m.bending_bias, m.buckling_ratio, m.buckling_stiffness, m.density, m.friction, m.thickness, m.damping, m.shrink_weft, m.shrink_warp, m.pressure, m.band_softening); }
+            for s in &c.seams { let _ = writeln!(o, "s {} {} {} {}", s.a, s.b, s.rest_length, s.stiffness); }
+            for s in &c.binds { let _ = writeln!(o, "b {} {} {} {} {} {}", s.a, s.b[0], s.b[1], s.w, s.stiffness, s.rest_length); }
+            for f in &c.folds { let _ = writeln!(o, "f {} {} {} {} {} {} {}", f.edge[0], f.edge[1], f.opposite[0], f.opposite[1], f.angle, f.strength, f.torsion); }
+            for w in &assembled.welds { let _ = writeln!(o, "w {} {}", w[0], w[1]); }
+            for col in &assembled.colliders {
+                if let Collider::Mesh { positions, triangles } = col {
+                    for p in positions { let _ = writeln!(o, "X {} {} {}", p[0], p[1], p[2]); }
+                    for t in triangles { let _ = writeln!(o, "T {} {} {}", t[0], t[1], t[2]); }
+                }
+            }
+            let _ = std::fs::write(path, o);
+        }
         self.install_inner(assembled, false);
     }
 

@@ -1,14 +1,6 @@
 import base64, gzip, json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
-CASES = {}
-for q in ("normal", "quality", "vbd"):
-    CASES["sample_tshirt_" + q] = ("tshirt", q)
-    CASES["top_" + q] = ({"kind": "top"}, q)
-    CASES["ao_dai_" + q] = ({"kind": "ao_dai"}, q)
-CASES["top_w0_normal"] = ({"kind": "top", "weld": 0}, "normal")
-CASES["top_w1_normal"] = ({"kind": "top", "weld": 1}, "normal")
-CASES["top_long_normal"] = ({"kind": "top", "sleeve": 100, "fit": 70, "neck": "v"}, "normal")
-CASES["dress_full_normal"] = ({"kind": "dress", "flare": 90, "sleeve": 30, "neck": "square"}, "normal")
+CASES = {"sample_tshirt": "tshirt", "top1": {"kind": "top", "weld": 1}, "top3": {"kind": "top"}, "ao_dai1": {"kind": "ao_dai", "weld": 1}, "trousers3": {"kind": "trousers"}, "skirt3": {"kind": "skirt"}}
 def call(s, name_, **a):
     r = json.loads(s.dispatch(name_, json.dumps(a)))
     if not r["ok"]:
@@ -16,30 +8,16 @@ def call(s, name_, **a):
     return r["result"]
 def one(item):
     import ffb_engine
-    name, (d, q) = item
+    name, d = item
     d = dict(d) if isinstance(d, dict) else d
     os.environ["FFB_WELD"] = str(d.pop("weld", 3)) if isinstance(d, dict) else "3"
-    t = time.time()
+    os.environ["FFB_DUMP"] = f"/tmp/{name}.txt"
     try:
         s = ffb_engine.Engine()
         m = call(s, "sample.load", name=d) if isinstance(d, str) else call(s, "design.make", design=d, lang="vi")
-        out = {"title": m["title"], "changes": [c["text"] for c in m.get("changes", [])], "seams": {x["name"]: x["mismatch"] for x in m["seams"]}, "panels": {p["name"]: p["vertices"] for p in m["panels"]}}
-        files = {}
-        got = call(s, "sim.settings", **({"method": "vbd"} if q == "vbd" else {"preset": q}))
-        out["set"] = {k: got[k] for k in ("substeps", "cg_tolerance", "self_collision", "method") if k in got}
         call(s, "sim.reset")
-        run = []
-        for frames in (0, 1, 39, 80):
-            for n in [frames] if frames < 2 else [10] * (frames // 10):
-                if n:
-                    st = call(s, "sim.step", frames=n)
-                    run.append([st["frame"], st["last"]["contacts"], round(st["last"]["max_velocity"]), round(st["kinetic_energy"]), st["seam_gap"]])
-            out["run"] = run
-            path = f"/tmp/{name}{len(files)}.obj"
-            call(s, "export.run", format="obj", path=path)
-            files[path] = base64.b64encode(gzip.compress(open(path, "rb").read(), 9)).decode()
-        out["seconds"] = round(time.time() - t, 1)
-        return name, out, files
+        path = f"/tmp/{name}.txt"
+        return name, {"title": m["title"], "seams": {}, "panels": {}, "seconds": 0}, {path: base64.b64encode(gzip.compress(open(path, "rb").read(), 9)).decode()}
     except Exception as e:
         return name, {"error": str(e)}, {}
 if __name__ == "__main__":
