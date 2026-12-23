@@ -213,6 +213,9 @@ impl Solver {
         let warm = WARM_START;
         for k in 0..self.params.newton.max(1) {
             let tk = if k + 1 < newton { tol * loose } else { tol };
+            if k > 0 {
+                self.meet_again(st, offset);
+            }
             let mut clock = Clock::now();
             assemble::assemble(self, st, h, nl, true);
             st.prof[0] += clock.lap();
@@ -267,6 +270,24 @@ impl Solver {
             self.x.clone_from(&self.xn);
         }
         its
+    }
+
+    /// Looks for contact again where the cloth has moved to, so that a point sliding round an arm or into the crease
+    /// under it follows the surface it is on now and not the one it started from.
+    fn meet_again(&mut self, st: &mut State, offset: f64) {
+        for i in 0..self.x.len() {
+            if st.kind[i] == PINNED {
+                continue;
+            }
+            let Some(c) = deepest(&self.colliders, self.x[i], offset).filter(|c| c.depth > 1.0e-6) else { continue };
+            if st.kind[i] == FREE {
+                st.kind[i] = PLANE;
+                st.lam[i] = 0.0;
+                st.cons.push(i as u32);
+            }
+            st.nrm[i] = c.normal;
+            self.x[i] += c.normal * c.depth;
+        }
     }
 
     fn run_pcg(st: &mut State, tol: f64, abs: f64, max_it: usize) -> usize {
