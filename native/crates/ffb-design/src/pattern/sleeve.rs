@@ -4,6 +4,9 @@ use super::outline::{bezier, length, mid, Outline, Pen, P};
 use super::{bodice, seam, whole, Form, Part, Piece, Seam};
 
 const CAP_EASE: f64 = 1.02;
+/// The least length of a sleeve under the arm, and the least height of its cap.
+const UNDER: f64 = 25.0;
+const LEAST_RISE: f64 = 50.0;
 
 /// Half a sleeve cap from the underarm up to the shoulder, for half a width and a height.
 fn cap(half: f64, rise: f64) -> [P; 4] {
@@ -16,7 +19,7 @@ fn cap_length(half: f64, rise: f64) -> f64 {
 }
 
 /// Sets a pair of sleeves into the armholes of pieces 0 and 1. The cap is as high as its edge needs to fill the
-/// armhole with two percent to ease in.
+/// armhole with two percent to ease in; a sleeve shorter than that gets a lower and wider cap.
 pub(crate) fn set_in(c: &mut Cut, form: &dyn Form, _fit: f64, pieces: &mut Vec<Piece>, seams: &mut Vec<Seam>) {
     let (front, back) = bodice::armholes(pieces);
     let edge = 0.5 * (front + back) * CAP_EASE;
@@ -27,8 +30,21 @@ pub(crate) fn set_in(c: &mut Cut, form: &dyn Form, _fit: f64, pieces: &mut Vec<P
         let m = 0.5 * (low + high);
         if cap_length(half, m) < edge { low = m } else { high = m }
     }
-    let rise = 0.5 * (low + high);
-    let below = (c.sleeve - rise).max(30.0);
+    let mut rise = 0.5 * (low + high);
+    let mut half = half;
+    let most = (c.sleeve - UNDER).max(LEAST_RISE);
+    if rise > most {
+        let (mut low, mut high) = (half, edge);
+        for _ in 0..50 {
+            let m = 0.5 * (low + high);
+            if cap_length(m, most) < edge { low = m } else { high = m }
+        }
+        c.sleeve_hem += 2.0 * (0.5 * (low + high) - half);
+        half = 0.5 * (low + high);
+        c.sleeve_top = 2.0 * half;
+        rise = most;
+    }
+    let below = (c.sleeve - rise).max(UNDER);
     c.sleeve = rise + below;
     let hem = 0.5 * c.sleeve_hem;
     let wide = hem > half + 5.0;

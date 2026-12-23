@@ -196,6 +196,7 @@ fn make(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         return Err(bad("particle_distance must be a number from 4 to 40"));
     }
     let blank = blank(s, a)?;
+    crate::anim_cmds::reserve_all(s)?;
     let own = !s.history.grouping();
     if own {
         s.history.begin_group("Design");

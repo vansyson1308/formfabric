@@ -7,9 +7,9 @@ pytestmark = pytest.mark.skipif(not engine.available(), reason="the engine modul
 
 @pytest.fixture
 def run(client):
-    def call(name, **args):
-        reply = client.post("/api/engine/dispatch", json={"name": name, "args": args}).json()
-        assert reply["ok"], f"{name}: {reply}"
+    def call(command, /, **args):
+        reply = client.post("/api/engine/dispatch", json={"name": command, "args": args}).json()
+        assert reply["ok"], f"{command}: {reply}"
         return reply["result"]
 
     call("file.new")
@@ -27,7 +27,7 @@ def test_a_sentence_becomes_a_sewn_garment_and_undo_takes_it_back_in_one_step(ru
     assert wish["wearable"] and wish["unheard"] == []
     run("body.load_default")
     made = run("design.make", design=wish["design"], colour=wish["colour"], lang="vi")
-    assert sorted(panels(run)) == ["Thân sau", "Thân trước", "Tay áo phải", "Tay áo trái"]
+    assert set(panels(run)) == {"Thân sau", "Thân trước", "Tay áo phải", "Tay áo trái"}
     assert len(made["seams"]) == 10
     fabric = run("fabric.list")["fabrics"][0]
     assert [round(255 * c) for c in fabric["color"][:3]] == [0xC6, 0x28, 0x28]
@@ -69,7 +69,7 @@ def test_every_kind_of_garment_hangs_where_it_was_drafted_with_its_seams_closed(
 
 def test_a_shirt_with_sleeves_comes_to_rest(run):
     state = drape(run, run("sample.load", name="tshirt", force=True))
-    assert state["kinetic_energy"] < 800_000
+    assert state["kinetic_energy"] < 150_000
 
 
 def test_a_body_that_is_not_there_leaves_the_project_as_it_was(client, run):

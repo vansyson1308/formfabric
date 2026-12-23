@@ -6,6 +6,8 @@ use super::{seam, whole, Form, Part, Piece, Seam, FRONT_SHARE};
 const BAND: f64 = 36.0;
 const BACK_RISE: f64 = 22.0;
 const LEAST_INSEAM: f64 = 30.0;
+/// How far the back crotch may sit below the front one to give both inseams the same length.
+const BACK_LOWER: f64 = 20.0;
 
 /// The straight widths of half a skirt piece by depth below its top edge, and the ring it is bent into.
 struct Skirt {
@@ -17,8 +19,8 @@ struct Skirt {
 fn over_hips(mut shape: Skirt, form: &dyn Form, level: f64) -> Skirt {
     let given = shape.depths.clone();
     let hip = level - form.body().y_hip;
-    let spare = |d: f64| 4.0 * at(&given, d) - form.around(level - d);
-    let need = |t: f64| if -t > hip + 1.0 { 0.0 } else { (form.around(level + t) + spare(0.0).min(spare(hip)).clamp(0.0, 30.0)) / 4.0 };
+    let spare = [0.0, hip].map(|d| (d, 4.0 * at(&given, d) - form.around(level - d)));
+    let need = |t: f64| if -t > hip + 1.0 { 0.0 } else { (form.around(level + t) + crate::cut::along(&spare, -t).min(super::bodice::ROOM)) / 4.0 };
     shape.depths = super::bodice::clear(given.iter().map(|p| [p[0], -p[1]]).collect(), &need).into_iter().map(|p| [p[0], -p[1]]).collect();
     shape
 }
@@ -140,7 +142,7 @@ fn skirt_pieces(c: &mut Cut, form: &dyn Form, level: f64, top: f64) -> [Piece; 2
         c.y_slit = level - d;
     }
     let widths: Vec<(f64, f64)> = shape.depths.iter().rev().map(|p| (-p[1], p[0])).collect();
-    [Part::SkirtFront, Part::SkirtBack].map(|part| Piece {
+    let pieces = [Part::SkirtFront, Part::SkirtBack].map(|part| Piece {
         part,
         side: 0,
         outline: shape.outline(if part.is_back() { -FRONT_SHARE } else { FRONT_SHARE }, slit),
@@ -148,7 +150,12 @@ fn skirt_pieces(c: &mut Cut, form: &dyn Form, level: f64, top: f64) -> [Piece; 2
         widths: widths.clone(),
         fan: shape.radius,
         notches: vec![("top_r", 1.0)],
-    })
+    });
+    let hip = |p: &Piece| p.half_at(b.y_hip);
+    if let (Some(front), Some(back)) = (hip(&pieces[0]), hip(&pieces[1])) {
+        c.hip = 2.0 * (front + back);
+    }
+    pieces
 }
 
 fn sides(front: usize, back: usize, names: [&'static str; 2]) -> [Seam; 2] {
@@ -222,17 +229,17 @@ fn crotch_room(c: &Cut, hip: f64) -> f64 {
     (5.0 + 0.07 * (c.hip - hip - 35.0)).clamp(3.0, 25.0)
 }
 
-/// Legs as short as the crotch are cut long enough for the back inseam, which leans further, to match the front.
 pub(crate) fn trousers(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) {
     let b = form.body();
     let level = b.y_waist - 4.0;
     let hip = c.hip / 4.0;
     let fork = (c.thigh - 2.0 * hip).clamp(0.09 * b.hip, 0.24 * b.hip);
     let y_fork = b.y_crotch - crotch_room(c, b.hip) - level;
-    let leg = |back: bool| Leg {
+    let mut share = 0.34;
+    let leg = |share: f64, back: bool| Leg {
         waist: c.waist / 4.0,
         hip,
-        fork: fork * if back { 0.66 } else { 0.34 },
+        fork: fork * if back { 1.0 - share } else { share },
         raise: if back { BACK_RISE } else { 0.0 },
         y_hip: (b.y_hip - level).min(-80.0),
         y_fork,
@@ -242,13 +249,16 @@ pub(crate) fn trousers(c: &mut Cut, form: &dyn Form) -> (Vec<Piece>, Vec<Seam>) 
         foot: 0.5 * hip - 0.25 * fork + 0.25 * c.leg_hem,
     };
     let across = |l: &Leg| l.foot - l.hem + l.fork;
-    let (near, far) = (across(&leg(false)), across(&leg(true)));
-    let drop = (y_fork - (c.y_hem - level)).max((far * far - near * near).max(0.0).sqrt().hypot(LEAST_INSEAM));
-    let inseam = near.hypot(drop);
+    let drop = (y_fork - (c.y_hem - level)).max(LEAST_INSEAM);
+    let longer = |share: f64| across(&leg(share, true)).powi(2) - across(&leg(share, false)).powi(2);
+    while share < 0.6 && longer(share) > drop.powi(2) - (drop - BACK_LOWER.min(0.5 * drop)).powi(2) {
+        share += 0.01;
+    }
+    let inseam = across(&leg(share, false)).hypot(drop);
     let y_hem = y_fork - drop;
     let widths = vec![(y_hem, c.leg_hem), (y_fork, 2.0 * hip + fork), (0.0, 4.0 * hip)];
     let piece = |back: bool, side: i8| {
-        let mut leg = leg(back);
+        let mut leg = leg(share, back);
         leg.y_hem = y_hem;
         leg.y_fork = y_hem + (inseam.powi(2) - across(&leg).powi(2)).sqrt();
         let drawn = leg.outline();

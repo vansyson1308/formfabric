@@ -161,6 +161,7 @@ impl Solver {
             }
         }
         self.finish_frame();
+        self.contacts = st.kind.iter().filter(|k| **k == PLANE).count() as u32;
         self.imp = Some(st);
         #[cfg(not(target_arch = "wasm32"))]
         let ms = t0.elapsed().as_secs_f32() * 1000.0;
@@ -272,8 +273,8 @@ impl Solver {
         its
     }
 
-    /// Looks for contact again where the cloth has moved to, so that a point sliding round an arm or into the crease
-    /// under it follows the surface it is on now and not the one it started from.
+    /// Looks for contact again where the cloth has moved to: a point that went into another surface, as in the crease
+    /// under an arm, is held by that one from now on.
     fn meet_again(&mut self, st: &mut State, offset: f64) {
         for i in 0..self.x.len() {
             if st.kind[i] == PINNED {

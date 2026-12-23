@@ -49,12 +49,6 @@ fn piece(p: &Pattern, part: Part) -> &Piece {
     p.pieces.iter().find(|x| x.part == part && x.side >= 0).unwrap_or_else(|| panic!("no {part:?}"))
 }
 
-/// Half the width of a piece across the middle at a height above the floor.
-fn half_at(x: &Piece, y: f64) -> Option<f64> {
-    let side: Vec<P> = ["slit_r", "side_r"].iter().flat_map(|e| x.outline.trace(e)).map(|q| x.unfanned(q)).collect();
-    side.windows(2).find(|w| (w[0][1] - (y - x.level)) * (w[1][1] - (y - x.level)) <= 0.0).map(|w| w[0][0])
-}
-
 fn area(line: &[P]) -> f64 {
     (0..line.len()).map(|i| { let (a, b) = (line[i], line[(i + 1) % line.len()]); 0.5 * (a[0] * b[1] - b[0] * a[1]) }).sum()
 }
@@ -142,7 +136,9 @@ fn the_pattern_has_the_finished_sizes_the_cut_promises() {
             }
             Kind::Skirt => {
                 close(sum("top"), c.waist, "the waistband");
-                close(4.0 * half_at(piece(&p, Part::SkirtFront), b.y_hip).unwrap_or(0.0) - 2.0 * (2.0 * FRONT_SHARE), c.hip.max(4.0 * half_at(piece(&p, Part::SkirtBack), b.y_hip).unwrap_or(0.0)), "the hip");
+                let hip = |part: Part| piece(&p, part).half_at(b.y_hip).unwrap_or(0.0);
+                assert!(c.hip < 1.02 * cut(&d, &b).hip || d.get(Knob::Flare) > 0.0, "the hip of {d:?}");
+                close(2.0 * (hip(Part::SkirtFront) + hip(Part::SkirtBack)), c.hip, "the hip");
                 close(piece(&p, Part::SkirtFront).outline.length("hem") + piece(&p, Part::SkirtBack).outline.length("hem"), c.hem, "the hem");
             }
             _ => {
@@ -164,7 +160,7 @@ fn the_pattern_has_the_finished_sizes_the_cut_promises() {
             let along: Vec<f64> = s.outline.line().iter().map(|q| q[1]).collect();
             close(along.iter().copied().fold(f64::MIN, f64::max) - along.iter().copied().fold(f64::MAX, f64::min), c.sleeve, "the sleeve");
             let asked = cut(&d, &b).sleeve;
-            assert!(c.sleeve < asked + 1.0 || asked < 220.0, "a sleeve of {:.0} instead of {asked:.0} in {d:?}", c.sleeve);
+            assert!(c.sleeve < asked + 1.0 || (asked < 75.0 && c.sleeve < 76.0), "a sleeve of {:.0} instead of {asked:.0} in {d:?}", c.sleeve);
         }
     }
 }
@@ -177,12 +173,24 @@ fn the_cloth_goes_round_a_curved_body_at_every_height() {
         let b = &form.0;
         let snug = 1.0 - 0.35 * d.stretch;
         for y in (b.y_hip.ceil() as i64..b.y_bust.floor() as i64 - 40).step_by(7).map(|y| y as f64) {
-            let have: Vec<f64> = p.pieces.iter().filter(|x| x.side == 0 && !matches!(x.part, Part::Collar | Part::Waistband)).filter_map(|x| half_at(x, y)).collect();
+            let have: Vec<f64> = p.pieces.iter().filter(|x| x.side == 0 && !matches!(x.part, Part::Collar | Part::Waistband)).filter_map(|x| x.half_at(y)).collect();
             if have.len() < 2 {
                 continue;
             }
             let cloth = 2.0 * have.iter().sum::<f64>() / (have.len() / 2) as f64;
             assert!(cloth > snug * form.around(y), "{cloth:.0} mm of cloth round {:.0} mm, {:.0} mm from the waist, in {d:?} on {b:?}", form.around(y), y - b.y_waist);
+        }
+    }
+}
+
+#[test]
+fn a_top_that_ends_above_the_hip_goes_round_the_body_at_its_hem() {
+    for b in people() {
+        for (length, fit) in (0..40).map(|k| (3.0 + f64::from(k % 10) * 4.0, 5.0 + 25.0 * f64::from(k / 10))) {
+            let form = Curved(b.clone());
+            let d = repair(&Design::new(Kind::Top).with(Knob::Length, length).with(Knob::Fit, fit).with(Knob::Waist, 100.0).with(Knob::Flare, 0.0), &b, None).0;
+            let c = pattern(&d, &form).cut;
+            assert!(c.hem > (1.0 - 0.35 * d.stretch) * form.around(c.y_hem) + 5.0, "{:.0} round {:.0} in {d:?} on {b:?}", c.hem, form.around(c.y_hem));
         }
     }
 }
@@ -194,7 +202,7 @@ fn a_skirt_is_as_wide_at_the_top_as_the_body_under_it() {
         let p = pattern(&d, &form);
         let front = piece(&p, Part::SkirtFront);
         let top = 2.0 * (front.outline.length("top_r") + piece(&p, Part::SkirtBack).outline.length("top_r"));
-        assert!(top > form.around(front.level), "{top:.0} in {d:?}");
+        assert!(top > form.around(front.level) + 6.0, "{top:.0} round {:.0} in {d:?}", form.around(front.level));
     }
 }
 
@@ -208,6 +216,9 @@ fn shorts_can_be_as_short_and_as_loose_as_the_knobs_go() {
                 let (one, two) = (p.side(&s.a), p.side(&s.b));
                 assert!((one / two - 1.0).abs() < 0.012, "{} is {one:.1} against {two:.1} in {d:?} on {b:?}", s.name);
             }
+            let fork = |part: Part| piece(&p, part).outline.trace("inseam").iter().map(|q| q[1]).fold(f64::MIN, f64::max);
+            assert!((fork(Part::LegFront) - fork(Part::LegBack)).abs() < 26.0, "the crotch of {d:?} on {b:?}");
+            assert!((p.cut.y_hem - cut(&d, &b).y_hem).abs() < 45.0, "the hem of {d:?}");
         }
     }
 }

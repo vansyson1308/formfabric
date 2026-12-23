@@ -1,5 +1,5 @@
-use crate::cut::{along, cut};
-use crate::{Body, Design, Kind, Knob, Neck};
+use crate::cut::along;
+use crate::{pattern, Body, Design, Kind, Knob, Neck};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -108,7 +108,7 @@ fn neck_edge(d: &Design, half: f64, drop: f64, top: f64) -> Vec<[f64; 2]> {
 
 /// A flat front view of the design on the person, for choosing between ideas without a simulation.
 pub fn sketch(d: &Design, b: &Body) -> Vec<Stroke> {
-    let c = cut(d, b);
+    let c = pattern(d, b).cut;
     let mut out = Vec::new();
     person(b, &mut out);
     if d.kind == Kind::AoDai {

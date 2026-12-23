@@ -65,6 +65,12 @@ pub struct Piece {
 }
 
 impl Piece {
+    /// Half the width of a piece across the middle at a height above the floor, as drawn.
+    pub fn half_at(&self, y: f64) -> Option<f64> {
+        let side: Vec<P> = ["slit_r", "side_r"].iter().flat_map(|e| self.outline.trace(e)).map(|q| self.unfanned(q)).collect();
+        side.windows(2).find(|w| (w[0][1] - (y - self.level)) * (w[1][1] - (y - self.level)) <= 0.0).map(|w| w[0][0])
+    }
+
     /// A point of a fanned piece as if it were drawn straight: across, and height from the line y = 0.
     pub fn unfanned(&self, q: P) -> P {
         let Some(r) = self.fan else { return q };

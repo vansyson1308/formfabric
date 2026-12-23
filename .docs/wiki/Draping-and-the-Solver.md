@@ -61,7 +61,7 @@ Before v0.49.0 sewn garments used block descent, because the implicit solver at 
 
 ## Contact and self contact
 
-Contact reaches 40 mm per substep and stops a point that would go more than 10 mm into the body, with penetration at 0 mm on the sample garments in the recorded checks. Self contact is on in Quality and Final, off in Normal. Layer order comes from each panel's layer. `sim_compare` runs the interactive and reference solvers side by side and reports the vertex distance.
+Contact reaches 40 mm per substep and stops a point that would go more than 10 mm into the body, with penetration at 0 mm on the sample garments in the recorded checks. Self contact is on in Normal, Quality and Final, off in Fast. Layer order comes from each panel's layer. `sim_compare` runs the interactive and reference solvers side by side and reports the vertex distance.
 
 ## Pins, grab, wind
 

@@ -154,6 +154,11 @@ pub(crate) fn reserve_trash(s: &Session, orphans: &[String]) -> Result<(), Comma
     Ok(())
 }
 
+/// Makes sure that undo can keep all the animation data of the open garment when another takes its place.
+pub(crate) fn reserve_all(s: &Session) -> Result<(), CommandError> {
+    reserve_trash(s, &referenced(s))
+}
+
 fn sweep(s: &mut Session) {
     let names = referenced(s);
     let mut moved = Vec::new();

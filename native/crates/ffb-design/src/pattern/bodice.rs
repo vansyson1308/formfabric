@@ -49,10 +49,8 @@ pub(crate) fn meet(slit: f64, line: &[P]) -> f64 {
     inner.iter().map(|p| p[1]).filter(|y| (y - slit).abs() < 25.0).min_by(|a, b| (a - slit).abs().total_cmp(&(b - slit).abs())).unwrap_or(slit)
 }
 
-/// Room the cloth keeps over the body at one height, from the room it has where its girth is given.
-fn room(a: f64, b: f64) -> f64 {
-    a.min(b).clamp(0.0, 30.0)
-}
+/// The most room the cloth keeps between the heights where its girth is given.
+pub(crate) const ROOM: f64 = 30.0;
 
 /// Adds points to a side line, drawn smooth from high to low, until the curve itself clears the body everywhere.
 /// `need` is the least half width at a height.
@@ -74,7 +72,7 @@ pub(crate) fn clear(mut line: Vec<P>, need: &dyn Fn(f64) -> f64) -> Vec<P> {
 }
 
 /// Half widths from the underarm line down to `y_end`, as (height from the line, half width), from high to low.
-/// Between the waist and the hip or the bust the cloth keeps at least the room it has at those lines.
+/// Between the waist and the hip or the bust the cloth keeps the room it has at those lines, also where it ends there.
 pub(crate) fn side_line(c: &Cut, form: &dyn Form, y0: f64, y_end: f64) -> Vec<P> {
     let b = form.body();
     let mut table = vec![(b.y_hip, c.hip), (b.y_waist, c.waist), (y0, c.bust)];
@@ -84,13 +82,15 @@ pub(crate) fn side_line(c: &Cut, form: &dyn Form, y0: f64, y_end: f64) -> Vec<P>
     let mut marks = vec![y0];
     marks.extend([b.y_waist, b.y_hip].into_iter().filter(|y| *y < y0 - 40.0 && *y > y_end + 25.0));
     marks.push(y_end);
+    let mut spare: Vec<(f64, f64)> = marks.iter().rev().map(|y| (*y, 4.0 * half(*y) - form.around(*y))).collect();
+    if y_end > b.y_hip {
+        spare[0].1 = spare[0].1.max(spare[1].1.min(ROOM));
+    }
     let need = |t: f64| {
         let y = t + y0;
-        let k = marks.iter().position(|m| *m <= y).unwrap_or(marks.len() - 1).max(1);
-        let spare = |y: f64| 4.0 * half(y) - form.around(y);
-        if y < b.y_hip - 1.0 { 0.0 } else { (form.around(y) + room(spare(marks[k - 1]), spare(marks[k]))) / 4.0 }
+        if y < b.y_hip - 1.0 { 0.0 } else { (form.around(y) + crate::cut::along(&spare, y).min(ROOM)) / 4.0 }
     };
-    clear(marks.iter().map(|y| [half(*y), y - y0]).collect(), &need)
+    clear(marks.iter().map(|y| [half(*y).max(if *y == y_end { need(y_end - y0) } else { 0.0 }), y - y0]).collect(), &need)
 }
 
 /// The hem from one side to the other: level when the sides hang straight, bowed when they flare so that every
@@ -195,6 +195,9 @@ pub(crate) fn draw(c: &mut Cut, form: &dyn Form, fit: f64) -> (Vec<Piece>, Vec<S
     let apart = needs_waist_seam(c, b.y_waist, b.y_hip);
     let y_end = if apart { b.y_waist } else { c.y_hem };
     let line = side_line(c, form, f.y0, y_end);
+    if !apart {
+        c.hem = 4.0 * line[line.len() - 1][0];
+    }
     let slit = (!apart && c.y_slit > c.y_hem + 20.0).then(|| meet(c.y_slit - f.y0, &line));
     if let Some(y) = slit {
         c.y_slit = y + f.y0;
