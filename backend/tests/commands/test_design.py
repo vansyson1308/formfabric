@@ -124,6 +124,11 @@ def test_a_sentence_names_the_garment(run, text, kind, neck):
     assert neck is None or seen["design"]["neck"] == neck
 
 
+def test_a_sentence_is_told_what_this_garment_cannot_have(run):
+    assert run("design.read", text="đầm xếp ly")["later"] == ["xếp ly"]
+    assert run("design.read", text="chân váy xếp ly")["later"] == []
+
+
 def test_a_shirt_with_sleeves_comes_to_rest(run):
     state = drape(run, run("sample.load", name="tshirt", force=True))
     assert state["kinetic_energy"] < 150_000

@@ -38,11 +38,12 @@ Bốn nguyên tắc:
 | 2 | **Từ thiết kế ra rập**: vẽ rập theo số đo người mẫu, ráp đường may, mặc lên người. Có áo dài. | Biến lựa chọn thành món đồ thật trong app | Rập áo dài có tham số, chạy được trên cơ thể bất kỳ |
 | 3 | **Màn hình Thiết kế**: mở app là làm được ngay, không cần rập | Người mới chỉ thấy phần này | Ý tưởng, hình phác và mẫu 3D cùng một nguồn |
 | 4 | **Bộ rập in tại nhà**: A4 ghép tờ hoặc khổ lớn, đúng tỉ lệ, có đường may, dấu khớp và hướng dẫn tiếng Việt | Nối từ màn hình ra vải | Hướng dẫn sinh từ chính các đường may của món đồ |
+| 5 | **Nhiều loại đồ**: 14 loại người Việt hay mặc, từ áo sơ mi, áo bà ba, hoodie, áo khoác, áo gi-lê tới váy xếp ly, váy tầng, quần lưng thun và jumpsuit | Một người cần nhiều hơn một chiếc áo dài | Phần dùng chung (cổ, mũ, bo, túi, ly, tầng nhún) có cả rập, cách mặc 3D và bước may, nên thêm loại mới chỉ là ghép lại |
 
 ## Dùng thử
 
 1. Mở app, bấm **Bắt đầu thiết kế** ở màn hình đầu, hoặc chọn **Thiết kế trang phục** trong menu Tệp.
-2. Gõ điều mình muốn, ví dụ "áo dài đỏ cổ thuyền tay loe", rồi kéo vài thanh trượt cho vừa ý.
+2. Gõ điều mình muốn, ví dụ "áo dài đỏ cổ thuyền tay loe" hay "chân váy xếp ly đen", rồi kéo vài thanh trượt cho vừa ý.
 3. Bấm **Mặc thử lên người mẫu** để xem trên người mẫu 3D.
 4. Mở **In rập để tự may**, điền chiều cao, ngực, eo, hông rồi lưu file PDF. In khổ A4 ở tỉ lệ 100%.
 

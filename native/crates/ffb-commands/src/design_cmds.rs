@@ -115,7 +115,7 @@ fn read_text(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let wanted = r.apply(&base, &body);
     let mut out = give::preview(&wanted, &body, None, l);
     out["heard"] = json!(r.heard);
-    out["later"] = json!(r.later);
+    out["later"] = json!(r.missing(wanted.kind));
     out["unheard"] = json!(r.unheard);
     out["colour"] = json!(r.colour);
     out["cloth"] = json!(r.cloth);

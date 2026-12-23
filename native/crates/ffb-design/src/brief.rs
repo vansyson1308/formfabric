@@ -52,6 +52,7 @@ pub enum Wish {
     Elastic,
     Pleats,
     Tiers,
+    Pockets,
 }
 
 impl Wish {
@@ -63,6 +64,7 @@ impl Wish {
             Wish::Elastic if matches!(kind, Kind::Trousers | Kind::Joggers) => Some(Kind::Joggers),
             Wish::Pleats if skirt => Some(Kind::Pleated),
             Wish::Tiers if skirt => Some(Kind::Tiered),
+            Wish::Pockets if matches!(kind, Kind::Shirt | Kind::BaBa | Kind::Hoodie) => Some(kind),
             _ => None,
         }
     }
@@ -131,6 +133,7 @@ const WORDS: &[(&str, &[Act])] = &[
     ("áo bà ba|bà ba|đồ bà ba", &[Is(Kind::BaBa)]),
     ("áo hoodie|hoodie|hoodies|áo nỉ có mũ|áo có mũ|áo trùm đầu", &[Is(Kind::Hoodie)]),
     ("áo khoác|áo gió|áo khoác gió|jacket|bomber|áo bomber|áo khoác bomber", &[Is(Kind::Jacket)]),
+    ("áo khoác da|áo da|leather jacket", &[Is(Kind::Jacket), Cloth("leather_garment", 0.0)]),
     ("áo khoác có mũ|áo gió có mũ|áo khoác hoodie", &[Is(Kind::Jacket), neck(Neck::Hood)]),
     ("áo gi lê|gi lê|ghi lê|áo ghi lê|gile|áo gile|waistcoat", &[Is(Kind::Vest)]),
     ("jumpsuit|đồ liền thân|bộ liền thân|áo liền quần|quần liền áo|đồ bay", &[Is(Kind::Jumpsuit)]),
@@ -232,9 +235,10 @@ const WORDS: &[(&str, &[Act])] = &[
     ("xếp tầng|tầng|tiered", &[Do(Wish::Tiers)]),
     ("ly nhỏ|ly nhuyễn", &[Do(Wish::Pleats), set(Knob::Flare, 0.0)]),
     ("ly to|ly lớn", &[Do(Wish::Pleats), set(Knob::Flare, 100.0)]),
-    ("bèo|nhún|ren|nơ|túi|mũ|peplum|đuôi cá|đai|thắt lưng|thêu", &[Later]),
+    ("túi|có túi|túi ngực|có túi ngực|pocket|pockets|with pockets", &[Do(Wish::Pockets)]),
+    ("bèo|nhún|ren|nơ|mũ|peplum|đuôi cá|đai|thắt lưng|thêu", &[Later]),
     ("hoa|hoa tiết|hoạ tiết|kẻ|kẻ sọc|chấm bi|ca rô", &[Later]),
-    ("áo vest|vest|blazer|áo blazer|đồ bơi|đồ ngủ|yếm", &[Later]),
+    ("đồ bộ|áo vest|vest|blazer|áo blazer|đồ bơi|đồ ngủ|yếm", &[Later]),
 ];
 
 const FILLER: &str = "màu có một chiếc cái bộ kiểu dáng loại với và cho tôi mình em anh chị bạn cô muốn thích làm may thiết kế mặc đi để là vải chất liệu phần thân tà gấu người bằng này đó thì sẽ hơi rất cực siêu thật nhẹ nhiều chút tí nữa hơn thêm lại ra bớt nhé nha ạ ơi giúp xin hãy số đo cao vòng khoảng chừng tầm đến tới ngang trên dưới từ cỡ như đẹp xinh sang nhìn không phải cần quá được cổ tay ống eo lưng thôi mà nhưng kèm cùng a an the with and in of for i want would like make me please color colour fabric slightly very more less not no without it is to at my this that length neck";
@@ -262,6 +266,8 @@ pub struct Reading {
     pub heard: Vec<String>,
     pub later: Vec<String>,
     pub unheard: Vec<String>,
+    /// Wishes with the words that asked for them.
+    asked: Vec<(Wish, String)>,
     /// The text was longer than what is read.
     pub cut_short: bool,
 }
@@ -557,7 +563,11 @@ pub fn read(text: &str) -> Reading {
                         out.wishes.push(Wish::Shift(Knob::Length, (if long { 18.0 } else { -18.0 }) * if f == Force::More { 2.0 } else { 1.0 }));
                     }
                 }
-                Do(w) => out.wishes.extend(turned(*w, way, f)),
+                Do(w) => {
+                    let wish = turned(*w, way, f);
+                    out.wishes.extend(wish);
+                    out.asked.extend(wish.map(|w| (w, t.own(i, i + n))));
+                }
                 Colour(c) if way != Turn::Not => out.colour = Some(c),
                 Cloth(c, give) if way != Turn::Not => {
                     out.cloth = Some(c);
@@ -595,7 +605,7 @@ fn turned(w: Wish, way: Turn, f: Force) -> Option<Wish> {
         (Wish::Set(Knob::Slit, _), Turn::Not) => Wish::Set(Knob::Slit, 0.0),
         (Wish::Set(k, v), _) => Wish::Shift(k, if v < 50.0 && k != Knob::Slit { step } else { -step }),
         (Wish::Opening(on), Turn::Not) => Wish::Opening(!on),
-        (Wish::Neck(_) | Wish::Stretch(_) | Wish::Elastic | Wish::Pleats | Wish::Tiers, Turn::Not) => return None,
+        (Wish::Neck(_) | Wish::Stretch(_) | Wish::Elastic | Wish::Pleats | Wish::Tiers | Wish::Pockets, Turn::Not) => return None,
         (Wish::HemAt(m), Turn::Not | Turn::Less) => Wish::Shift(Knob::Length, if matches!(m, Mark::Waist | Mark::Hip | Mark::MidThigh | Mark::AboveKnee) { 18.0 } else { -18.0 }),
         (w, _) => w,
     })
@@ -672,7 +682,7 @@ impl Reading {
                     d.opening |= *n == Neck::Stand;
                 }
                 Wish::Neck(_) => {}
-                Wish::Elastic | Wish::Pleats | Wish::Tiers => {}
+                Wish::Elastic | Wish::Pleats | Wish::Tiers | Wish::Pockets => {}
                 Wish::Opening(on) => d.opening = *on,
                 Wish::Stretch(s) => d.stretch = *s,
                 Wish::Length(mm) => d.set(Knob::Length, length_for(kind, b, *mm)),
@@ -693,6 +703,14 @@ impl Reading {
         d
     }
 
+    /// The person's words for what this kind of garment cannot have yet, such as pleats on a dress or a hood on a skirt.
+    pub fn missing(&self, kind: Kind) -> Vec<String> {
+        let none = self.no_place_on(kind);
+        let mut out = self.later.clone();
+        out.extend(self.asked.iter().filter(|(w, _)| none.contains(w) && !matches!(w, Wish::Set(..))).map(|(_, own)| own.clone()));
+        out
+    }
+
     /// Wishes that this kind of garment has no place for, such as a neck on a skirt.
     pub fn no_place_on(&self, kind: Kind) -> Vec<Wish> {
         self.wishes
@@ -701,7 +719,7 @@ impl Reading {
             .filter(|w| match w {
                 Wish::Set(k, v) => !kind.knobs().contains(k) && !(*k == Knob::Waist || *v == 0.0),
                 Wish::Neck(n) => !kind.necks().contains(n),
-                Wish::Elastic | Wish::Pleats | Wish::Tiers => w.makes(kind, false).is_none(),
+                Wish::Elastic | Wish::Pleats | Wish::Tiers | Wish::Pockets => w.makes(kind, false).is_none(),
                 _ => false,
             })
             .collect()
@@ -797,6 +815,9 @@ mod tests {
             assert_eq!(made(text).1.kind, kind, "{text}");
         }
         assert_eq!(read("đầm xếp ly").no_place_on(Kind::Dress), vec![Wish::Pleats]);
+        assert_eq!(read("đầm xếp ly có mũ tay bồng").missing(Kind::Dress), ["tay bồng", "xếp ly", "có mũ"]);
+        assert_eq!(read("áo hoodie có túi").missing(Kind::Hoodie), Vec::<String>::new());
+        assert_eq!(read("quần có túi").missing(Kind::Trousers), ["có túi"]);
         assert!(on(Kind::Pleated, "ly to hơn").get(Knob::Flare) > Design::new(Kind::Pleated).get(Knob::Flare));
     }
 

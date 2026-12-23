@@ -2,6 +2,11 @@
 
 Living context for the window. What would be comments in `frontend/` lives here, newest first. Read before editing.
 
+## Unreleased · more garments on the Design screen
+
+- `studio/index.ts` :: `start` · a garment picked from the list brings its own stretch as long as no cloth was chosen; a hoodie drawn for a woven cloth was much wider than the one people expect.
+- `Studio.paint` · the zip choice is hidden where `may_zip` is false. The garments, necks and knobs still come from `design.options`, so new ones need nothing here.
+
 ## Unreleased · the Design screen
 
 - `studio/index.ts` :: `Studio` · one screen in three columns: say it or choose it, the drawing with what was changed and why, and ideas to take. It holds no rules of its own: every sentence, slider and chip goes through `design.read`, `design.preview` or `design.ideas`, so the screen, an agent and Python reach the same design.
