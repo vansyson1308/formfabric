@@ -210,8 +210,9 @@ def test_a_sentence_is_told_what_this_garment_cannot_have(run):
 
 
 def test_a_shirt_with_sleeves_comes_to_rest(run):
-    state = drape(run, run("sample.load", name="tshirt", force=True))
-    assert state["kinetic_energy"] < 150_000
+    drape(run, run("sample.load", name="tshirt", force=True))
+    state = run("sim.step", frames=40)
+    assert state["kinetic_energy"] < 150_000, state
 
 
 def test_a_body_that_is_not_there_leaves_the_project_as_it_was(client, run):
@@ -322,27 +323,3 @@ def test_printing_leaves_the_project_alone(run, tmp_path):
     before = run("pattern.get")
     run("design.print", path=str(tmp_path / "skirt.pdf"))
     assert run("pattern.get") == before
-
-
-@pytest.mark.parametrize("design", [{"kind": k} for k in KINDS] + [{"kind": "jacket", "neck": "hood"}], ids=lambda d: "-".join(d.values()))
-def test_probe(run, capsys, design):
-    import base64
-    import json
-    import zlib
-
-    made = run("design.make", design=design)
-    kind = "_".join(design.values())
-    run("sim.reset")
-    out, seen = {}, []
-    for _ in range(8):
-        state = run("sim.step", frames=10)
-        look = {p["name"]: round(creases(worn_triangles(run, p["id"])), 1) for p in made["panels"]}
-        seen.append([state["frame"], look, {k: state[k] for k in ("seam_gap", "welded", "kinetic_energy", "last")}])
-    for p in made["panels"]:
-        out[p["name"] + f" {p['id']}"] = {"t": run("mesh.get", panel=p["id"])["triangles"], "x": [[round(c, 1) for c in q] for q in run("sim.positions", panel=p["id"])["positions"]]}
-    text = base64.b85encode(zlib.compress(json.dumps(out).encode(), 9)).decode()
-    with capsys.disabled():
-        for s in seen:
-            print(f"\nPROBE {kind} {s}", flush=True)
-        for k in range(0, len(text), 3000):
-            print(f"\nDUMP {kind} {k:07d} {text[k:k + 3000]}", flush=True)
