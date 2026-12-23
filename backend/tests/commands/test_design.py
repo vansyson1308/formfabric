@@ -48,17 +48,23 @@ def test_a_design_made_shorter_gives_shorter_panels_on_the_same_body(run):
 
 
 def heights(run, made):
-    points = [p[1] for panel in made["panels"] for p in run("sim.positions", panel=panel["id"], decimate=9)["positions"]]
-    return min(points), max(points)
+    """The lowest and the highest point of every panel, in millimetres above the floor."""
+    out = {}
+    for panel in made["panels"]:
+        ys = [p[1] for p in run("sim.positions", panel=panel["id"], decimate=9)["positions"]]
+        out[f"{panel['name']} {panel['id']}"] = (min(ys), max(ys))
+    return out
 
 
 def drape(run, made):
     run("sim.reset")
-    low, high = heights(run, made)
+    was = heights(run, made)
     state = run("sim.step", frames=70)
     assert state["seam_gap"] < 4
-    lowest, highest = heights(run, made)
-    assert lowest == pytest.approx(low, abs=60) and highest == pytest.approx(high, abs=60)
+    now = heights(run, made)
+    low, high = min(y[0] for y in was.values()), max(y[1] for y in was.values())
+    assert min(y[0] for y in now.values()) == pytest.approx(low, abs=60), f"from {was} to {now}"
+    assert max(y[1] for y in now.values()) == pytest.approx(high, abs=60), f"from {was} to {now}"
     return state
 
 
