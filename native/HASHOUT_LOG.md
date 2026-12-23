@@ -2,6 +2,14 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## Unreleased · designing by choosing
+
+- `ffb-design` · new crate with no dependencies and no input or output. A garment is a kind, a neck shape and up to eight knobs from 0 to 100 (`design.rs`); `cut.rs` turns them into finished sizes on a body; `rules.rs` says whether a person can wear the result. Nothing calls it yet: the drafting commands come next.
+- `rules.rs` :: `stride_girth` · the hem rule is geometry, not a table. The legs are two sides of a triangle from the hip line, one step apart at the floor (0.413 of the height), so at a height above the floor they are apart by the share of the way down, and a tube there needs twice that plus one leg. A slit moves the height where the rule applies to the slit's top, which is why a pencil skirt with a slit passes.
+- `rules.rs` :: `repair` · each round takes the first finding that stops the garment and tries every knob that can clear it, one step at a time away from where it is, keeping only moves that add no new finding. The nearest wins; a zip counts as 30 steps; the knob the person moved last counts 1000 more, so their choice moves only when nothing else helps. The test runs over 30,000 knob combinations on five bodies and none is left unwearable.
+- The room for breathing and sitting (40 mm at bust and hip, 20 mm at a fitted waist) and the pull factor while dressing (1.6 times the stretch in wear) are working values from common pattern-making practice, not measurements of our own. Check them against sewn garments.
+- `brief.rs` · Vietnamese with or without marks, and English, from a phrase table; the longest phrase wins. "Áo dài tay" is a long-sleeved top and "áo dài tay loe" an áo dài with flared sleeves. In text written with marks, short words count only in their own spelling ("đen" black, not "đến" to). What the app cannot make yet is returned in `later`, what it did not understand in `unheard`, so the window can say so.
+
 ## v0.66.0 · 2026-12-22 · garments that hold on a moving body
 
 - `ffb-shape/src/settle.rs` · the step an app runs after skinning a garment. One way and closed form: nearest skin of the parts a point answers to, then out to its clearance along that skin's normal; the moves are spread to neighbours three times and applied once more exactly. No masses, no velocities, no constraints between garment points, nothing kept between frames. In a fold (`gap`) the point goes to the near part of the room between the two skins. `gap` reads only the parts the point answers to: with every part, an arm hanging against the chest left no room, the cloth of a tank top was laid on the chest skin itself and flickered through it (86 cuts in the walk, 0 after).
