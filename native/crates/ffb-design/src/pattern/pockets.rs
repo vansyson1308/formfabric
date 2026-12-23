@@ -36,8 +36,8 @@ pub(crate) fn put_on(kind: Kind, pieces: &mut Vec<Piece>) -> Vec<Patch> {
             put(pieces, 0, 0, [0.0, low + 8.0], kangaroo(size[0], size[1]), size, vec!["base", "side_r", "top", "side_l"]);
         }
         Kind::Shirt => {
-            let size = [(0.42 * half).min(112.0), (0.5 * half).min(130.0)];
-            put(pieces, 0, 1, [0.47 * half, -0.5 * size[1]], patch(size[0], size[1]), size, vec!["base", "side_r", "side_l"]);
+            let size = [(0.38 * half).min(105.0), (0.46 * half).min(122.0)];
+            put(pieces, 0, 1, [0.42 * half, -0.5 * size[1]], patch(size[0], size[1]), size, vec!["base", "side_r", "side_l"]);
         }
         Kind::BaBa => {
             let size = [(0.55 * half).min(140.0), (0.6 * half).min(150.0).min(0.6 * -low)];

@@ -78,6 +78,8 @@ pub struct PanelDraft {
     /// How hard it is pushed off the cloth under it, in times its own weight, so that a pocket or a turned collar
     /// stays on the outside.
     pub lift: f64,
+    /// How many other pieces it lies outside of.
+    pub layer: i32,
     /// How many times stiffer than the cloth alone it is, for a piece that is lined with interfacing.
     pub stiff: f64,
 }
@@ -393,7 +395,7 @@ fn fit_armhole(info: &Info, cw: f64, strap: Option<f64>, d_top: f64) -> (f64, f6
 }
 
 pub(super) fn finish_panel(name: &str, kind: Kind, back: bool, built: (Vec<DPt>, Vec<(String, usize, usize)>), y0: f64, side_sum: Vec<(f64, f64)>) -> PanelDraft {
-    PanelDraft { name: name.to_string(), kind, back, pts: built.0, runs: built.1, y0, side_sum, hip_clamp: None, ad: 200.0, d_top: 10.0, sleeve: None, leg: None, pd: 22.0, notches: Vec::new(), fan: None, creases: Vec::new(), pleat: None, on: None, lift: 0.0, stiff: 1.0 }
+    PanelDraft { name: name.to_string(), kind, back, pts: built.0, runs: built.1, y0, side_sum, hip_clamp: None, ad: 200.0, d_top: 10.0, sleeve: None, leg: None, pd: 22.0, notches: Vec::new(), fan: None, creases: Vec::new(), pleat: None, on: None, lift: 0.0, layer: 0, stiff: 1.0 }
 }
 
 fn sleeve_panel(info: &Info, arm_index: usize, ah_f: f64, ah_b: f64, name: &str) -> (PanelDraft, f64) {

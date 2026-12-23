@@ -195,7 +195,7 @@ impl Solver {
             if self.colliders.is_empty() {
                 continue;
             }
-            if let Some(c) = deepest(&self.colliders, self.y[i], offset) {
+            if let Some(c) = deepest(&self.colliders, self.y[i], offset + self.model.lift(i)) {
                 st.kind[i] = PLANE;
                 st.nrm[i] = c.normal;
                 if !st.was[i] {
@@ -280,7 +280,7 @@ impl Solver {
             if st.kind[i] == PINNED {
                 continue;
             }
-            let Some(c) = deepest(&self.colliders, self.x[i], offset).filter(|c| c.depth > 1.0e-6) else { continue };
+            let Some(c) = deepest(&self.colliders, self.x[i], offset + self.model.lift(i)).filter(|c| c.depth > 1.0e-6) else { continue };
             if st.kind[i] == FREE {
                 st.kind[i] = PLANE;
                 st.lam[i] = 0.0;

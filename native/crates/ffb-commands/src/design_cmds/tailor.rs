@@ -96,8 +96,13 @@ pub(crate) fn draft(pattern: &Pattern, info: &Info, title: String, lang: Lang) -
                 fan: p.fan,
                 creases: p.creases.iter().map(|c| ([c.from, c.to], c.inward)).collect(),
                 pleat: p.pleat,
+                layer: match kind {
+                    Kind::Patch => 1,
+                    Kind::Fall => 2,
+                    _ => 0,
+                },
                 lift: match kind {
-                    Kind::Patch => 4.0,
+                    Kind::Patch => 2.0,
                     // Turned down, its outer face looks at the stand.
                     Kind::Fall => -1.5,
                     _ => 0.0,

@@ -23,6 +23,8 @@ const NAMES: [(&str, &str, &str); 5] = [
 /// The fold angle and strength of a crease ironed into cloth.
 const SHARP: f64 = 30.0;
 const CREASE: f64 = 0.4;
+/// How large the place of a pocket is beside the pocket.
+const EASE: f64 = 0.985;
 /// The pressure that carries a light woven cloth, in the solver's units.
 const WEIGHT: f64 = 1.2;
 
@@ -171,8 +173,11 @@ pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Opt
     for (pi, _) in &draft.patches {
         let Some((on, at)) = draft.panels[*pi].on else { continue };
         let o = origins[on];
-        let shift = |q: [f64; 2]| [q[0] + at[0] - o[0], q[1] + at[1] - o[1]];
-        let points = draft.panels[*pi].pts.iter().map(|n| Point { p: shift(n.p), h_in: n.h_in, h_out: n.h_out, ..Point::default() }).collect();
+        // A little smaller than the piece itself, so that the piece has the ease to lie over what is under it.
+        let own = &draft.panels[*pi].pts;
+        let mid = [0, 1].map(|k| own.iter().map(|n| n.p[k]).sum::<f64>() / own.len() as f64);
+        let shift = |q: [f64; 2]| [0, 1].map(|k| mid[k] + (q[k] - mid[k]) * EASE + at[k] - o[k]);
+        let points = own.iter().map(|n| Point { p: shift(n.p), h_in: n.h_in, h_out: n.h_out, ..Point::default() }).collect();
         let id = s.garment.next_id();
         if let Some(i) = s.garment.index_of(ids[on]) {
             s.garment.panels[i].inner.push(Inner { id, points, kind: InnerKind::Polygon, closed: true, ..Inner::default() });
@@ -181,6 +186,7 @@ pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Opt
     }
     for (pi, p) in draft.panels.iter().enumerate() {
         if let Some(i) = s.garment.index_of(ids[pi]) {
+            s.garment.panels[i].layer = p.layer;
             s.garment.panels[i].pressure = p.lift * WEIGHT;
             s.garment.panels[i].state.stiffen = p.stiff;
         }

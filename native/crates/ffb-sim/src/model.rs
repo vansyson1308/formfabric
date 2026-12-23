@@ -227,6 +227,12 @@ impl Model {
         model
     }
 
+    /// How much further off a body a vertex stays because its panel lies outside other cloth.
+    pub fn lift(&self, i: usize) -> f64 {
+        const APART: f64 = 2.0;
+        self.layer.get(i).map_or(0.0, |l| APART * f64::from((*l).clamp(0, 3)))
+    }
+
     fn build_adjacency(&mut self) {
         let n = self.n;
         let mut count = vec![0u32; n + 1];
