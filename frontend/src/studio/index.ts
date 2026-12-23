@@ -27,8 +27,8 @@ const CLOTHS: ReadonlyArray<readonly [string, () => string, number]> = [
   ['cotton_jersey_knit', () => t('Jersey'), 0.25],
 ];
 const EXAMPLES: Record<'vi' | 'en', string[]> = {
-  vi: ['áo dài đỏ cổ thuyền tay loe', 'đầm xanh navy dài qua gối, xoè, cổ vuông', 'áo thun trắng rộng tay lỡ', 'quần ống rộng màu be'],
-  en: ['red knee length dress, short sleeves', 'loose white T-shirt', 'navy A-line skirt above the knee', 'wide black trousers'],
+  vi: ['áo dài đỏ cổ thuyền tay loe', 'đầm xanh navy dài qua gối, xoè, cổ vuông', 'áo sơ mi trắng tay dài', 'áo bà ba nâu', 'áo hoodie rộng màu xám', 'chân váy xếp ly đen', 'quần ống rộng màu be'],
+  en: ['red knee length dress, short sleeves', 'loose white T-shirt', 'grey hoodie', 'white shirt with long sleeves', 'black pleated skirt', 'navy jumpsuit, wide legs'],
 };
 const IDEAS = 6;
 const TAPE: ReadonlyArray<readonly [string, () => string, number, number]> = [
@@ -79,7 +79,7 @@ export class Studio {
       '<div class="fs-group" data-k="neckbox"><h2 data-k="neckname"></h2><div class="fs-chips" data-k="necks" role="group"></div></div>' +
       '<div class="fs-group"><h2 data-k="colourname"></h2><div class="fs-colours" data-k="colours" role="group"></div></div>' +
       '<div class="fs-group"><h2 data-k="clothname"></h2><div class="fs-chips" data-k="cloths" role="group"></div></div>' +
-      '<label class="fs-check"><input type="checkbox" data-k="opening"><span data-k="openingname"></span></label></div>' +
+      '<label class="fs-check" data-k="openbox"><input type="checkbox" data-k="opening"><span data-k="openingname"></span></label></div>' +
       '<div class="fs-stage"><div class="fs-sketch" data-k="sketch"></div><p class="fs-summary" data-k="summary" aria-live="polite"></p>' +
       '<div class="fs-tell" data-k="changed" role="status" hidden><h2></h2><ul></ul></div><div class="fs-tell is-quiet" data-k="tips" hidden><h2></h2><ul></ul></div>' +
       '<button class="cv-btn cv-btn-primary fs-make" type="button" data-a="make"></button>' +
@@ -273,7 +273,7 @@ export class Studio {
 
   private start(kind: string): void {
     const k = this.kindOf(kind);
-    if (k && (kind !== this.design.kind || kind !== this.look?.design.kind)) this.take({ ...k.design, stretch: this.design.stretch });
+    if (k && (kind !== this.design.kind || kind !== this.look?.design.kind)) this.take({ ...k.design, stretch: this.cloth ? this.design.stretch : k.design.stretch });
   }
 
   private take(design: Design): void {
@@ -355,6 +355,7 @@ export class Studio {
     setHidden(this.part('neckbox'), !kind?.necks.length);
     patchList(this.part('necks'), kind?.necks ?? [], this.chips('neck', () => look.design.neck));
     patchList(this.part('cloths'), CLOTHS.map((c) => ({ id: c[0], label: c[1]() })), this.chips('cloth', () => this.cloth));
+    setHidden(this.part('openbox'), !look.may_zip);
     setChecked(this.part<HTMLInputElement>('opening'), look.design.opening === true);
     this.paintKnobs(kind, look.design, held);
     this.paintColours();

@@ -337,7 +337,7 @@ fn name(p: &Piece, w: &Whole, l: Lang) -> String {
 /// The height above the floor where the zip in the back of a piece ends.
 fn zip(p: &Piece, w: &Whole) -> Option<f64> {
     let d = w.design;
-    if !d.opening || d.front() != Front::Whole || elastic(d) {
+    if !d.opening || !d.may_zip() {
         return None;
     }
     match p.part {

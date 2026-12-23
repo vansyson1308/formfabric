@@ -259,9 +259,14 @@ impl Design {
         }
     }
 
+    /// Whether a zip in the back is a choice: not where the front opens, nor where a knit is pulled on.
+    pub fn may_zip(&self) -> bool {
+        self.front() == Front::Whole && !matches!(self.kind, Kind::Hoodie | Kind::Joggers)
+    }
+
     /// Whether it opens to get in: by a zip, or because its front is in two halves.
     pub fn opens(&self) -> bool {
-        self.opening || self.front() != Front::Whole
+        self.opening && self.may_zip() || self.front() != Front::Whole
     }
 
     pub fn get(&self, knob: Knob) -> f64 {

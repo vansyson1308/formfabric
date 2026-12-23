@@ -105,7 +105,7 @@ fn neck_line(d: &Design, b: &Body) -> NeckLine {
         Neck::Stand | Neck::Shirt | Neck::Hood => {
             let edge = |w: f64| 2.0 * (quarter(w, 1.12 * w) + quarter(w, 0.3 * w));
             let room = if d.kind.is_outer() { 34.0 + 78.0 * k } else { 14.0 + 26.0 * k };
-            let w = if d.neck == Neck::Hood { (0.86 * b.head).max(b.neck + room) } else { b.neck + room } / edge(1.0);
+            let w = if d.neck == Neck::Hood { ((1.04 - 0.72 * d.stretch.min(0.25)) * b.head).max(b.neck + room) } else { b.neck + room } / edge(1.0);
             (w, 1.12 * w, 0.3 * w)
         }
     };

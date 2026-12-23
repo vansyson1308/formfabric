@@ -68,5 +68,5 @@ pub(super) fn preview(wanted: &Design, b: &Body, hold: Option<Knob>, l: Lang) ->
             json!({"role": role, "closed": s.closed, "points": s.points.iter().map(|p| [tenth(p[0]), tenth(p[1])]).collect::<Vec<_>>()})
         })
         .collect();
-    json!({"design": design(&d), "wearable": !found.iter().any(|f| f["stop"] == true), "summary": describe(&d, b, l), "changes": changed, "findings": found, "sizes": sizes(&pattern(&d, b).cut, b), "height": tenth(b.height), "sketch": strokes})
+    json!({"design": design(&d), "wearable": !found.iter().any(|f| f["stop"] == true), "summary": describe(&d, b, l), "may_zip": d.may_zip(), "changes": changed, "findings": found, "sizes": sizes(&pattern(&d, b).cut, b), "height": tenth(b.height), "sketch": strokes})
 }

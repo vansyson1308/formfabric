@@ -118,7 +118,7 @@ const WORDS: &[(&str, &[Act])] = &[
     ("quần|trousers|pants", &[Is(Kind::Trousers)]),
     ("quần đùi|quần short|quần shorts|quần soóc|quần sóc|quần cộc|shorts", &[Is(Kind::Trousers), hem(Mark::MidThigh)]),
     ("quần lửng", &[Is(Kind::Trousers), hem(Mark::BelowKnee)]),
-    ("ống rộng|wide leg", &[set(Knob::Flare, 75.0)]),
+    ("ống rộng|wide leg|wide legs|loose legs", &[set(Knob::Flare, 75.0)]),
     ("ống loe", &[set(Knob::Flare, 90.0)]),
     ("ống suông", &[set(Knob::Flare, 45.0)]),
     ("ống đứng", &[set(Knob::Flare, 30.0)]),

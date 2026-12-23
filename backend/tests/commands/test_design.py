@@ -62,9 +62,66 @@ def drape(run, made):
     return state
 
 
-@pytest.mark.parametrize("kind", ["top", "dress", "ao_dai", "skirt", "trousers"])
-def test_every_kind_of_garment_hangs_where_it_was_drafted_with_its_seams_closed(run, kind):
-    drape(run, run("design.make", design={"kind": kind}))
+KINDS = ["top", "shirt", "ba_ba", "hoodie", "jacket", "vest", "dress", "ao_dai", "jumpsuit", "skirt", "pleated_skirt", "tiered_skirt", "trousers", "joggers"]
+
+
+def test_the_garments_on_offer(run):
+    assert [k["id"] for k in run("design.options")["kinds"]] == KINDS
+
+
+@pytest.mark.parametrize(
+    "design",
+    [{"kind": k} for k in KINDS] + [{"kind": "dress", "neck": "shirt"}, {"kind": "dress", "neck": "straps"}, {"kind": "jacket", "neck": "hood"}],
+    ids=lambda d: "-".join(d.values()),
+)
+def test_every_kind_of_garment_hangs_where_it_was_drafted_with_its_seams_closed(run, design):
+    drape(run, run("design.make", design=design))
+
+
+def test_pockets_stay_on_the_outside_of_the_front(run):
+    made = run("design.make", design={"kind": "ba_ba"})
+    drape(run, made)
+    at = {p["name"]: run("sim.positions", panel=p["id"])["positions"] for p in made["panels"]}
+    fronts = [q for name, points in at.items() if name.startswith("Front") for q in points]
+    pockets = [q for name, points in at.items() if name.startswith("Pocket") for q in points]
+    assert pockets
+    outside = 0
+    for x, y, z in pockets:
+        near = min(fronts, key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)
+        outside += z > near[2] - 1
+    assert outside > 0.95 * len(pockets)
+
+
+def test_pleats_lie_folded_in_three_layers(run):
+    made = run("design.make", design={"kind": "pleated_skirt"})
+    drape(run, made)
+    points = [p for panel in made["panels"] if panel["name"].startswith("Skirt front") for p in run("sim.positions", panel=panel["id"])["positions"]]
+    flat = {p["name"]: p["outline"] for p in run("pattern.get")["panels"]}["Skirt front"]
+    drawn = max(n["p"][0] for n in flat) - min(n["p"][0] for n in flat)
+    worn = max(p[0] for p in points) - min(p[0] for p in points)
+    assert worn < 0.55 * drawn
+
+
+def test_a_design_that_stretches_is_made_in_a_knit_unless_a_cloth_is_named(run):
+    cloth = lambda: run("fabric.list")["fabrics"][0]["preset"]
+    run("design.make", design={"kind": "hoodie"})
+    assert cloth() == "cotton_jersey_knit"
+    run("file.new")
+    run("design.make", design={"kind": "shirt"})
+    assert cloth() == "cotton_poplin_shirting"
+    run("file.new")
+    run("design.make", design={"kind": "hoodie"}, cloth="linen")
+    assert cloth() == "linen"
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "neck"),
+    [("áo sơ mi trắng tay dài", "shirt", "shirt"), ("áo bà ba nâu", "ba_ba", None), ("áo khoác có mũ", "jacket", "hood"), ("chân váy xếp ly đen", "pleated_skirt", None), ("grey hoodie", "hoodie", "hood"), ("black jumpsuit with wide legs", "jumpsuit", None)],
+)
+def test_a_sentence_names_the_garment(run, text, kind, neck):
+    seen = run("design.read", text=text)
+    assert seen["design"]["kind"] == kind and seen["unheard"] == []
+    assert neck is None or seen["design"]["neck"] == neck
 
 
 def test_a_shirt_with_sleeves_comes_to_rest(run):

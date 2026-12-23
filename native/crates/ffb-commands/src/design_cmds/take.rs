@@ -17,7 +17,7 @@ pub(super) fn design_schema(description: &str) -> Value {
     let mut props = json!({
         "kind": {"type": "string", "enum": Kind::ALL.map(Kind::id), "description": "Garment."},
         "neck": {"type": "string", "enum": Neck::ALL.map(Neck::id), "description": "Neckline."},
-        "opening": {"type": "boolean", "description": "A zip or buttons to get in."},
+        "opening": {"type": "boolean", "description": "A zip in the back to get in. Garments that open in front, hoodies and joggers do without."},
         "stretch": {"type": "number", "minimum": 0, "maximum": 0.6, "description": "How far the cloth stretches in comfort: 0 woven, about 0.25 T-shirt knit, 0.5 sportswear."}
     });
     for k in KNOBS {

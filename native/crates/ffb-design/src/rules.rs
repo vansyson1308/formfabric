@@ -196,7 +196,7 @@ pub fn repair(design: &Design, b: &Body, held: Option<Knob>) -> (Design, Vec<Cha
         return (d, Vec::new());
     }
     let mut plans = vec![walk(&d, b, held)];
-    if !d.opens() {
+    if !d.opens() && d.may_zip() {
         if let Some(why) = blocked.iter().map(|f| f.code).find(|c| matches!(c, Code::Head | Code::GetIn)) {
             let mut open = d.clone();
             open.opening = true;

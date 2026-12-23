@@ -201,7 +201,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "The garments that can be designed by choosing (top, dress, \u00e1o d\u00e0i, skirt, trousers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.",
+   "description": "The garments that can be designed by choosing (top, shirt, \u00e1o b\u00e0 ba, hoodie, jacket, waistcoat, dress, \u00e1o d\u00e0i, jumpsuit, plain, pleated and tiered skirt, trousers, joggers), and for each the knobs from 0 to 100 with what their two ends give, the necks, and a design to start from. Also the design the open project was made from, or null, its cloth and colour, its number of panels, and whether it is untouched since it was made.",
    "group": "pattern",
    "id": "design.options",
    "inputSchema": {
@@ -262,10 +262,19 @@
         "description": "Garment.",
         "enum": [
          "top",
+         "shirt",
+         "ba_ba",
+         "hoodie",
+         "jacket",
+         "vest",
          "dress",
          "ao_dai",
+         "jumpsuit",
          "skirt",
-         "trousers"
+         "pleated_skirt",
+         "tiered_skirt",
+         "trousers",
+         "joggers"
         ],
         "type": "string"
        },
@@ -282,7 +291,10 @@
          "v",
          "boat",
          "square",
-         "stand"
+         "stand",
+         "shirt",
+         "hood",
+         "straps"
         ],
         "type": "string"
        },
@@ -293,7 +305,7 @@
         "type": "number"
        },
        "opening": {
-        "description": "A zip or buttons to get in.",
+        "description": "A zip in the back to get in. Garments that open in front, hoodies and joggers do without.",
         "type": "boolean"
        },
        "sleeve": {
@@ -392,10 +404,19 @@
         "description": "Garment.",
         "enum": [
          "top",
+         "shirt",
+         "ba_ba",
+         "hoodie",
+         "jacket",
+         "vest",
          "dress",
          "ao_dai",
+         "jumpsuit",
          "skirt",
-         "trousers"
+         "pleated_skirt",
+         "tiered_skirt",
+         "trousers",
+         "joggers"
         ],
         "type": "string"
        },
@@ -412,7 +433,10 @@
          "v",
          "boat",
          "square",
-         "stand"
+         "stand",
+         "shirt",
+         "hood",
+         "straps"
         ],
         "type": "string"
        },
@@ -423,7 +447,7 @@
         "type": "number"
        },
        "opening": {
-        "description": "A zip or buttons to get in.",
+        "description": "A zip in the back to get in. Garments that open in front, hoodies and joggers do without.",
         "type": "boolean"
        },
        "sleeve": {
@@ -535,10 +559,19 @@
         "description": "Garment.",
         "enum": [
          "top",
+         "shirt",
+         "ba_ba",
+         "hoodie",
+         "jacket",
+         "vest",
          "dress",
          "ao_dai",
+         "jumpsuit",
          "skirt",
-         "trousers"
+         "pleated_skirt",
+         "tiered_skirt",
+         "trousers",
+         "joggers"
         ],
         "type": "string"
        },
@@ -555,7 +588,10 @@
          "v",
          "boat",
          "square",
-         "stand"
+         "stand",
+         "shirt",
+         "hood",
+         "straps"
         ],
         "type": "string"
        },
@@ -566,7 +602,7 @@
         "type": "number"
        },
        "opening": {
-        "description": "A zip or buttons to get in.",
+        "description": "A zip in the back to get in. Garments that open in front, hoodies and joggers do without.",
         "type": "boolean"
        },
        "sleeve": {
@@ -652,7 +688,7 @@
       "type": "integer"
      },
      "cloth": {
-      "description": "Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton.",
+      "description": "Fabric preset, as in fabric.presets. Defaults to the fabric the design already has, or cotton, knitted for a design that stretches.",
       "enum": [
        "cotton_poplin_shirting",
        "cotton_twill",
@@ -696,10 +732,19 @@
         "description": "Garment.",
         "enum": [
          "top",
+         "shirt",
+         "ba_ba",
+         "hoodie",
+         "jacket",
+         "vest",
          "dress",
          "ao_dai",
+         "jumpsuit",
          "skirt",
-         "trousers"
+         "pleated_skirt",
+         "tiered_skirt",
+         "trousers",
+         "joggers"
         ],
         "type": "string"
        },
@@ -716,7 +761,10 @@
          "v",
          "boat",
          "square",
-         "stand"
+         "stand",
+         "shirt",
+         "hood",
+         "straps"
         ],
         "type": "string"
        },
@@ -727,7 +775,7 @@
         "type": "number"
        },
        "opening": {
-        "description": "A zip or buttons to get in.",
+        "description": "A zip in the back to get in. Garments that open in front, hoodies and joggers do without.",
         "type": "boolean"
        },
        "sleeve": {
@@ -773,7 +821,7 @@
       "type": "string"
      },
      "particle_distance": {
-      "description": "Simulation particle spacing of every panel in millimetres; default 22.",
+      "description": "Simulation particle spacing in millimetres; default 22. Collars, hoods, pockets and pleats keep a finer one of their own when it is larger.",
       "maximum": 40,
       "minimum": 4,
       "type": "number"
@@ -793,7 +841,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Write a PDF to sew a design at home: a cover with finished sizes, what to buy and a 5 cm square to check the scale, a map of the pages, sewing steps in order for a beginner, and the pattern at true size on A4 pages to tape together, with seam and hem allowances, notches, grain lines, and where a zip or a slit ends. Drafted for the body in the project, or for a person's own measures. Returns the number of pages, what was changed so that the garment can be worn with these measures, and how much cloth to buy for the usual widths. The file is replaced atomically.",
+   "description": "Write a PDF to sew a design at home: a cover with finished sizes, what to buy and a 5 cm square to check the scale, a map of the pages, sewing steps in order for a beginner, and the pattern at true size on A4 pages to tape together, with seam and hem allowances, notches, grain lines, pleats to fold, the places of pockets, and where a zip or a slit ends. Drafted for the body in the project, or for a person's own measures. Returns the number of pages, what was changed so that the garment can be worn with these measures, and how much cloth to buy for the usual widths. The file is replaced atomically.",
    "group": "export",
    "id": "design.print",
    "inputSchema": {
@@ -824,10 +872,19 @@
         "description": "Garment.",
         "enum": [
          "top",
+         "shirt",
+         "ba_ba",
+         "hoodie",
+         "jacket",
+         "vest",
          "dress",
          "ao_dai",
+         "jumpsuit",
          "skirt",
-         "trousers"
+         "pleated_skirt",
+         "tiered_skirt",
+         "trousers",
+         "joggers"
         ],
         "type": "string"
        },
@@ -844,7 +901,10 @@
          "v",
          "boat",
          "square",
-         "stand"
+         "stand",
+         "shirt",
+         "hood",
+         "straps"
         ],
         "type": "string"
        },
@@ -855,7 +915,7 @@
         "type": "number"
        },
        "opening": {
-        "description": "A zip or buttons to get in.",
+        "description": "A zip in the back to get in. Garments that open in front, hoodies and joggers do without.",
         "type": "boolean"
        },
        "sleeve": {

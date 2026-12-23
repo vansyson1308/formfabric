@@ -124,6 +124,9 @@ pub(crate) struct Sewn {
     pub cuffs: Vec<Value>,
 }
 
+/// The particle spacing of panels with no small parts, in millimetres.
+const PLAIN: f64 = 22.0;
+
 /// Draws the panels of a draft into the garment, each moved by its place on the pattern table, notches and sews them,
 /// and places them round the body.
 pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Option<f64>, table: &[[f64; 2]]) -> Result<Sewn, CommandError> {
@@ -131,7 +134,11 @@ pub(crate) fn assemble(s: &mut Session, info: &Info, draft: &Draft, spacing: Opt
     let mut origins: Vec<[f64; 2]> = Vec::new();
     for (pi, p) in draft.panels.iter().enumerate() {
         let by = table.get(pi).copied().unwrap_or_default();
-        let r = dispatch(s, "pattern.draw_panel", &json!({"points": p.json_points(by), "name": p.name, "particle_distance": spacing.unwrap_or(p.pd)}))?;
+        let pd = match spacing {
+            Some(x) if p.pleat.is_none() => if p.pd < PLAIN { x.min(p.pd) } else { x },
+            _ => p.pd,
+        };
+        let r = dispatch(s, "pattern.draw_panel", &json!({"points": p.json_points(by), "name": p.name, "particle_distance": pd}))?;
         ids.push(r["id"].as_u64().unwrap_or(0) as u32);
         let pos = r["position"].as_array().map(|v| [v[0].as_f64().unwrap_or(0.0), v[1].as_f64().unwrap_or(0.0)]).unwrap_or([0.0; 2]);
         origins.push([pos[0] - by[0], pos[1] - by[1]]);
