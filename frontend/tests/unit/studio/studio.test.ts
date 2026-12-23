@@ -32,6 +32,8 @@ interface Rig {
   calls: Array<[string, Record<string, unknown>]>;
   made: ReturnType<typeof vi.fn>;
   root: HTMLElement;
+  /** What `design.options` says of the open project. */
+  project: Project;
   /** Commands that fail as long as they are in here. */
   broken: Set<string>;
   /** Answers held back, by command, until they are let go. */
@@ -45,7 +47,7 @@ function rig(open: Partial<Project> = {}): Rig {
   const calls: Rig['calls'] = [];
   const made = vi.fn();
   const answer = (name: string, args: Record<string, unknown>): unknown => {
-    if (name === 'design.options') return { kinds: KINDS, colours: COLOURS, project };
+    if (name === 'design.options') return { kinds: KINDS, colours: COLOURS, project: { ...project } };
     if (name === 'design.preview') return preview(args.design as Design);
     if (name === 'design.read') return { ...preview({ ...DRESS, length: 80 }), heard: ['dài'], later: ['túi'], unheard: ['xyz'], colour: '#1c1c1e', cloth: 'linen' };
     if (name === 'design.ideas') return { ideas: [10, 60].map((length) => preview({ ...(args.design as Design), length })) };
@@ -62,7 +64,7 @@ function rig(open: Partial<Project> = {}): Rig {
     toast: vi.fn(),
     made,
   });
-  return { studio, calls, made, root: studio.root, broken, held };
+  return { studio, calls, made, root: studio.root, project, broken, held };
 }
 
 const settled = async (): Promise<void> => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
@@ -222,12 +224,52 @@ describe('the design screen', () => {
     ['is a design somebody has worked on', { design: DRESS, panels: 5 }],
   ])('asks before it replaces a garment that %s', async (_, open) => {
     const { studio, root, calls } = rig(open);
+    const made = (): boolean => calls.some((c) => c[0] === 'design.make');
+    const answer = (label: string): void => [...document.querySelectorAll<HTMLButtonElement>('.cv-dialog button')].find((b) => b.textContent === label)!.click();
     studio.open();
     await settled();
     click(root, '[data-a="make"]');
     await settled();
     expect(document.querySelector('#overlay-root .cv-dialog-title')?.textContent).toBe('Replace the open garment?');
-    expect(calls.some((c) => c[0] === 'design.make')).toBe(false);
+    answer('Cancel');
+    await settled();
+    expect([made(), studio.isOpen]).toEqual([false, true]);
+    click(root, '[data-a="make"]');
+    await settled();
+    answer('Replace');
+    await settled();
+    expect([made(), studio.isOpen]).toEqual([true, false]);
+  });
+
+  it('takes over a colour the garment was given outside the screen', async () => {
+    const open: Partial<Project> = { design: DRESS, panels: 5, untouched: true, cloth: 'linen', colour: '#ec8fb0' };
+    const { studio, root, project, calls } = rig(open);
+    studio.open();
+    await settled();
+    studio.close();
+    project.colour = '#2f6fb7';
+    studio.open();
+    await settled();
+    expect(root.querySelector('[data-colour="#2f6fb7"]')?.getAttribute('aria-pressed')).toBe('true');
+    click(root, '[data-a="make"]');
+    await settled();
+    expect(calls.find((c) => c[0] === 'design.make')?.[1]).not.toHaveProperty('colour');
+  });
+
+  it('fills again when the engine comes back, and keeps the focus on the screen', async () => {
+    const { studio, root, broken } = rig();
+    studio.open();
+    await settled();
+    studio.close();
+    broken.add('design.options');
+    studio.open();
+    await settled();
+    root.querySelector<HTMLElement>('[data-a="again"]')!.focus();
+    broken.clear();
+    studio.retry();
+    await settled();
+    expect(root.querySelector<HTMLElement>('.fs-body')!.hidden).toBe(false);
+    expect(document.activeElement).toBe(root);
   });
 
   it('taking an idea makes it the design, and Escape closes the screen', async () => {

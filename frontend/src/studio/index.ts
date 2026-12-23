@@ -93,7 +93,7 @@ export class Studio {
   }
 
   /** The engine came back: fill the screen if it is still waiting. */
-  retry(): void { if (this.isOpen && !this.look) void this.load(); }
+  retry(): void { if (this.isOpen && q(this.root, '.fs-body').hidden) void this.load(); }
 
   close(): void {
     if (!this.isOpen) return;
@@ -216,12 +216,14 @@ export class Studio {
       if (turn !== this.turn) return;
       this.kinds = o.kinds;
       this.colours = o.colours;
-      const other = JSON.stringify(o.project.design) !== JSON.stringify(this.project?.design ?? null);
+      const was = this.project;
       this.project = o.project;
-      if (o.project.design && (other || !this.look)) {
-        this.design = o.project.design;
-        this.cloth = o.project.cloth ?? '';
-        this.colour = o.project.colour ?? this.colour;
+      const { design, cloth, colour } = o.project;
+      if (design) {
+        const other = !this.look || JSON.stringify(design) !== JSON.stringify(was?.design);
+        if (other) this.design = design;
+        if (other || cloth !== was?.cloth) this.cloth = cloth ?? '';
+        if (other || colour !== was?.colour) this.colour = colour ?? this.colour;
       } else if (!this.look) this.design = { ...(this.kindOf('dress')?.design ?? this.design) };
       await this.refresh();
       this.waiting(!this.look);
@@ -236,13 +238,15 @@ export class Studio {
   private waiting(on: boolean): void {
     setHidden(this.part('stopped'), !on);
     setHidden(q(this.root, '.fs-body'), on);
+    const at = document.activeElement;
+    if (at?.closest('[hidden]') && this.root.contains(at)) this.root.focus({ preventScroll: true });
   }
 
   private kindOf(id: string): Kind | undefined { return this.kinds.find((k) => k.id === id); }
 
   private start(kind: string): void {
     const k = this.kindOf(kind);
-    if (k && kind !== this.design.kind) this.take({ ...k.design, stretch: this.design.stretch });
+    if (k && (kind !== this.design.kind || kind !== this.look?.design.kind)) this.take({ ...k.design, stretch: this.design.stretch });
   }
 
   private take(design: Design): void {
@@ -388,11 +392,11 @@ export class Studio {
       await this.running;
       const { project } = await this.hooks.call<Options>('design.options', { lang: lang() });
       if (project.panels > 0 && !project.untouched && !(await confirmAction(t('Replace the open garment?'), t('This design will replace the open garment. Undo brings it back.'), t('Replace'), false, t('Cancel')))) return;
-      const same = project.design !== null;
+      const kept = (mine: string | null, now: string | null, seen?: string | null): boolean => project.design !== null && (mine === now || mine === seen);
       await this.hooks.call('design.make', {
         design: this.design,
-        ...(this.cloth && !(same && this.cloth === project.cloth) ? { cloth: this.cloth } : {}),
-        ...(same && this.colour === project.colour ? {} : { colour: this.colour }),
+        ...(!this.cloth || kept(this.cloth, project.cloth, this.project?.cloth) ? {} : { cloth: this.cloth }),
+        ...(kept(this.colour, project.colour, this.project?.colour) ? {} : { colour: this.colour }),
         lang: lang(),
       });
       await this.hooks.call('sim.reset');

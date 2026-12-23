@@ -125,6 +125,9 @@ def test_the_choices_say_whether_somebody_has_worked_on_the_garment(run):
     assert run("design.options")["project"]["untouched"] is False
     run("history.undo")
     assert run("design.options")["project"]["untouched"] is True
+    run("fabric.update", id=run("fabric.list")["default_fabric"], look={"front": {"color": [0.2, 0.4, 0.6]}})
+    now = run("design.options")["project"]
+    assert (now["untouched"], now["colour"]) == (False, "#336699")
 
 
 def test_looking_at_designs_changes_nothing(run):
